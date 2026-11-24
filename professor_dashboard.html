@@ -2092,6 +2092,31 @@
         <input id="aula-nome" placeholder="Ex: Frações no cotidiano"/>
       </div>
 
+      <!-- REPOSIÇÃO (opcional) — marcado, abre a seleção do motivo ("Referente a ...") -->
+      <div class="field">
+        <label for="aula-reposicao" style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+          <input type="checkbox" id="aula-reposicao" onchange="aulaReposicaoAlterado()" style="width:18px;height:18px;padding:0;accent-color:var(--purple);cursor:pointer;"/>
+          Reposição
+        </label>
+        <div id="aula-reposicao-wrap" style="display:none;flex-direction:column;gap:8px;margin-top:8px;">
+          <select id="aula-reposicao-motivo" onchange="aulaReposicaoMotivoAlterado()">
+            <option value="">Selecione o motivo...</option>
+            <option value="Referente à aula suspensa por determinação da direção escolar.">Referente à aula suspensa por determinação da direção escolar.</option>
+            <option value="Referente à aula não ministrada em decorrência de feriado.">Referente à aula não ministrada em decorrência de feriado.</option>
+            <option value="Referente à aula não ministrada em razão de ponto facultativo.">Referente à aula não ministrada em razão de ponto facultativo.</option>
+            <option value="Referente à aula suspensa por determinação da Secretaria de Educação.">Referente à aula suspensa por determinação da Secretaria de Educação.</option>
+            <option value="Referente à aula não ministrada devido à paralisação das atividades escolares.">Referente à aula não ministrada devido à paralisação das atividades escolares.</option>
+            <option value="Referente à aula não ministrada em razão de reunião pedagógica.">Referente à aula não ministrada em razão de reunião pedagógica.</option>
+            <option value="Referente à aula suspensa devido à realização de evento escolar.">Referente à aula suspensa devido à realização de evento escolar.</option>
+            <option value="Referente à aula não ministrada em decorrência de condições climáticas.">Referente à aula não ministrada em decorrência de condições climáticas.</option>
+            <option value="Referente à aula não ministrada por ausência do professor.">Referente à aula não ministrada por ausência do professor.</option>
+            <option value="Referente à adequação do calendário escolar para cumprimento da carga horária.">Referente à adequação do calendário escolar para cumprimento da carga horária.</option>
+            <option value="__outros__">OUTROS</option>
+          </select>
+          <input id="aula-reposicao-ref" placeholder="Descreva o motivo da reposição" maxlength="200" style="display:none;"/>
+        </div>
+      </div>
+
       <!-- DESCRIÇÃO (antes: Conteúdo — agora obrigatória e textarea) -->
       <div class="field">
         <label>Descrição <span style="font-size:10px;color:var(--danger);font-weight:700;">*</span></label>

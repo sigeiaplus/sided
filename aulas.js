@@ -286,7 +286,7 @@ function _aulaCardHtml(a, opts = {}) {
         <span style="font-size:13px;color:var(--purple);font-weight:600;overflow-wrap:anywhere;">${a.nome}</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;">
-        ${triBadge}${chamadaTag}
+        ${triBadge}${chamadaTag}${a.reposicao ? `<span style="background:#FEF3C7;color:#92400E;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;overflow-wrap:anywhere;">Reposição: ${_escAulaTxt(a.reposicao_referente || '')}</span>` : ''}
       </div>
       ${detalhesHtml}
     </div>
@@ -760,6 +760,23 @@ window.abrirModalAula = function(data) {
   _aulaModalTemColunaPlano = !!(data && Object.prototype.hasOwnProperty.call(data, 'plano_doc_id'));
   PlanoVinculoAula.preencherSelect(document.getElementById('aula-plano'), data?.plano_doc_id ?? '', true);
 
+  // Reposição (opcional): marcado mostra o campo "Reposição referente a [texto]"
+  _aulaModalTemColunaReposicao = !!(data && Object.prototype.hasOwnProperty.call(data, 'reposicao'));
+  const chkRep = document.getElementById('aula-reposicao');
+  const selRep = document.getElementById('aula-reposicao-motivo');
+  const txtRep = document.getElementById('aula-reposicao-ref');
+  if (chkRep) chkRep.checked = !!data?.reposicao;
+  if (selRep) selRep.value = '';
+  if (txtRep) txtRep.value = '';
+  window.aulaReposicaoAlterado();
+  if (data?.reposicao && selRep) {
+    const salvo = data.reposicao_referente || '';
+    const igual = Array.from(selRep.options).some(o => o.value === salvo && salvo);
+    if (igual) selRep.value = salvo;
+    else { selRep.value = '__outros__'; if (txtRep) txtRep.value = salvo; }
+    window.aulaReposicaoMotivoAlterado();
+  }
+
   // Campo de habilidades BNCC — multi-seleção via chips
   _habilidadesAulaSelecionadas = [];
   const bnccInput = document.getElementById('aula-bncc');
@@ -790,6 +807,32 @@ window.abrirModalAula = function(data) {
   };
   document.getElementById('modal-aula').classList.add('open');
   atualizarCalendario('cal-aula');
+};
+
+// ─── REPOSIÇÃO — checkbox + texto "Reposição referente a [campo]" ────────────
+let _aulaModalTemColunaReposicao = false;
+
+window.aulaReposicaoAlterado = function() {
+  const marcado = !!document.getElementById('aula-reposicao')?.checked;
+  const wrap = document.getElementById('aula-reposicao-wrap');
+  if (wrap) wrap.style.display = marcado ? 'flex' : 'none';
+  if (!marcado) {
+    const sel = document.getElementById('aula-reposicao-motivo');
+    const txt = document.getElementById('aula-reposicao-ref');
+    if (sel) sel.value = '';
+    if (txt) { txt.value = ''; txt.style.display = 'none'; }
+  }
+};
+
+// "OUTROS" desbloqueia o campo de texto; qualquer outro motivo esconde e limpa.
+window.aulaReposicaoMotivoAlterado = function() {
+  const sel = document.getElementById('aula-reposicao-motivo');
+  const txt = document.getElementById('aula-reposicao-ref');
+  if (!sel || !txt) return;
+  const outros = sel.value === '__outros__';
+  txt.style.display = outros ? 'block' : 'none';
+  if (outros) { if (document.activeElement === sel) txt.focus(); }
+  else txt.value = '';
 };
 
 // ─── 2. PATCH: salvarAula — vínculos de habilidades via aula_habilidades ────
@@ -826,6 +869,21 @@ window.salvarAula = async function() {
     alEl.style.display = 'block';
     return;
   }
+  const ehReposicao = !!document.getElementById('aula-reposicao')?.checked;
+  let reposicaoRef = '';
+  if (ehReposicao) {
+    const motivo = document.getElementById('aula-reposicao-motivo')?.value || '';
+    reposicaoRef = motivo === '__outros__'
+      ? (document.getElementById('aula-reposicao-ref')?.value || '').trim()
+      : motivo;
+    if (!reposicaoRef) {
+      alEl.textContent = motivo === '__outros__'
+        ? 'Descreva o motivo da reposição.'
+        : 'Selecione o motivo da reposição.';
+      alEl.style.display = 'block';
+      return;
+    }
+  }
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
   const statusAuto = calcularStatusAuto(dataISO, editandoAulaId);
   const discVal = isFundamentalI() ? (document.getElementById('aula-disciplina')?.value || null) : null;
@@ -847,6 +905,16 @@ window.salvarAula = async function() {
   const planoSel = document.getElementById('aula-plano')?.value || '';
   if (planoSel) body.plano_doc_id = planoSel;
   else if (editandoAulaId && _aulaModalTemColunaPlano) body.plano_doc_id = null;
+
+  // Reposição: mesma lógica — só envia as chaves quando marcada, ou ao desmarcar
+  // uma aula que já tinha a coluna (aula normal continua funcionando sem a migração SQL).
+  if (ehReposicao) {
+    body.reposicao = true;
+    body.reposicao_referente = reposicaoRef;
+  } else if (editandoAulaId && _aulaModalTemColunaReposicao) {
+    body.reposicao = false;
+    body.reposicao_referente = null;
+  }
 
     let aulaId = editandoAulaId;
     if (editandoAulaId) {
