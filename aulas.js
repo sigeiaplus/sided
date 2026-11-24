@@ -760,23 +760,6 @@ window.abrirModalAula = function(data) {
   _aulaModalTemColunaPlano = !!(data && Object.prototype.hasOwnProperty.call(data, 'plano_doc_id'));
   PlanoVinculoAula.preencherSelect(document.getElementById('aula-plano'), data?.plano_doc_id ?? '', true);
 
-  // Reposição (opcional): marcado mostra o campo "Reposição referente a [texto]"
-  _aulaModalTemColunaReposicao = !!(data && Object.prototype.hasOwnProperty.call(data, 'reposicao'));
-  const chkRep = document.getElementById('aula-reposicao');
-  const selRep = document.getElementById('aula-reposicao-motivo');
-  const txtRep = document.getElementById('aula-reposicao-ref');
-  if (chkRep) chkRep.checked = !!data?.reposicao;
-  if (selRep) selRep.value = '';
-  if (txtRep) txtRep.value = '';
-  window.aulaReposicaoAlterado();
-  if (data?.reposicao && selRep) {
-    const salvo = data.reposicao_referente || '';
-    const igual = Array.from(selRep.options).some(o => o.value === salvo && salvo);
-    if (igual) selRep.value = salvo;
-    else { selRep.value = '__outros__'; if (txtRep) txtRep.value = salvo; }
-    window.aulaReposicaoMotivoAlterado();
-  }
-
   // Campo de habilidades BNCC — multi-seleção via chips
   _habilidadesAulaSelecionadas = [];
   const bnccInput = document.getElementById('aula-bncc');
@@ -807,32 +790,6 @@ window.abrirModalAula = function(data) {
   };
   document.getElementById('modal-aula').classList.add('open');
   atualizarCalendario('cal-aula');
-};
-
-// ─── REPOSIÇÃO — checkbox + texto "Reposição referente a [campo]" ────────────
-let _aulaModalTemColunaReposicao = false;
-
-window.aulaReposicaoAlterado = function() {
-  const marcado = !!document.getElementById('aula-reposicao')?.checked;
-  const wrap = document.getElementById('aula-reposicao-wrap');
-  if (wrap) wrap.style.display = marcado ? 'flex' : 'none';
-  if (!marcado) {
-    const sel = document.getElementById('aula-reposicao-motivo');
-    const txt = document.getElementById('aula-reposicao-ref');
-    if (sel) sel.value = '';
-    if (txt) { txt.value = ''; txt.style.display = 'none'; }
-  }
-};
-
-// "OUTROS" desbloqueia o campo de texto; qualquer outro motivo esconde e limpa.
-window.aulaReposicaoMotivoAlterado = function() {
-  const sel = document.getElementById('aula-reposicao-motivo');
-  const txt = document.getElementById('aula-reposicao-ref');
-  if (!sel || !txt) return;
-  const outros = sel.value === '__outros__';
-  txt.style.display = outros ? 'block' : 'none';
-  if (outros) { if (document.activeElement === sel) txt.focus(); }
-  else txt.value = '';
 };
 
 // ─── 2. PATCH: salvarAula — vínculos de habilidades via aula_habilidades ────
@@ -869,21 +826,6 @@ window.salvarAula = async function() {
     alEl.style.display = 'block';
     return;
   }
-  const ehReposicao = !!document.getElementById('aula-reposicao')?.checked;
-  let reposicaoRef = '';
-  if (ehReposicao) {
-    const motivo = document.getElementById('aula-reposicao-motivo')?.value || '';
-    reposicaoRef = motivo === '__outros__'
-      ? (document.getElementById('aula-reposicao-ref')?.value || '').trim()
-      : motivo;
-    if (!reposicaoRef) {
-      alEl.textContent = motivo === '__outros__'
-        ? 'Descreva o motivo da reposição.'
-        : 'Selecione o motivo da reposição.';
-      alEl.style.display = 'block';
-      return;
-    }
-  }
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
   const statusAuto = calcularStatusAuto(dataISO, editandoAulaId);
   const discVal = isFundamentalI() ? (document.getElementById('aula-disciplina')?.value || null) : null;
@@ -905,16 +847,6 @@ window.salvarAula = async function() {
   const planoSel = document.getElementById('aula-plano')?.value || '';
   if (planoSel) body.plano_doc_id = planoSel;
   else if (editandoAulaId && _aulaModalTemColunaPlano) body.plano_doc_id = null;
-
-  // Reposição: mesma lógica — só envia as chaves quando marcada, ou ao desmarcar
-  // uma aula que já tinha a coluna (aula normal continua funcionando sem a migração SQL).
-  if (ehReposicao) {
-    body.reposicao = true;
-    body.reposicao_referente = reposicaoRef;
-  } else if (editandoAulaId && _aulaModalTemColunaReposicao) {
-    body.reposicao = false;
-    body.reposicao_referente = null;
-  }
 
     let aulaId = editandoAulaId;
     if (editandoAulaId) {
@@ -2760,6 +2692,134 @@ const BnccMultiSelect = (function () {
 })();
 window.BnccMultiSelect = BnccMultiSelect;
 
+// ─── REPOSIÇÃO — campo "Referente a ..." do painel Nova aula / Editar aula ───────
+// Componente único, usado no modo "Mesmo conteúdo" e em cada card do modo
+// "Individual por data". O marcador "Reposição" abre o seletor de motivo; "OUTROS"
+// libera o texto livre. Persistência: aulas.reposicao (bool) + aulas.reposicao_referente.
+const REPOSICAO_MOTIVOS = [
+  'Referente à aula suspensa por determinação da direção escolar.',
+  'Referente à aula não ministrada em decorrência de feriado.',
+  'Referente à aula não ministrada em razão de ponto facultativo.',
+  'Referente à aula suspensa por determinação da Secretaria de Educação.',
+  'Referente à aula não ministrada devido à paralisação das atividades escolares.',
+  'Referente à aula não ministrada em razão de reunião pedagógica.',
+  'Referente à aula suspensa devido à realização de evento escolar.',
+  'Referente à aula não ministrada em decorrência de condições climáticas.',
+  'Referente à aula não ministrada por ausência do professor.',
+  'Referente à adequação do calendário escolar para cumprimento da carga horária.',
+];
+
+const ReposicaoReferente = (function () {
+  const OUTROS = '__outros__';
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const raiz = el => (el && el.closest) ? el.closest('.nac-rep') : null;
+
+  function html(estiloExtra) {
+    const opcoes = REPOSICAO_MOTIVOS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    return `
+      <div class="field nac-rep" style="${estiloExtra || ''}">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-size:11px;">
+          <input type="checkbox" class="nac-rep-chk" onchange="ReposicaoReferente.alternar(this)" style="width:18px;height:18px;padding:0;accent-color:var(--purple);cursor:pointer;flex-shrink:0;">
+          Reposição
+        </label>
+        <div class="nac-rep-wrap" style="display:none;flex-direction:column;gap:8px;margin-top:8px;">
+          <label style="font-size:11px;">Referente a</label>
+          <select class="nac-rep-motivo" onchange="ReposicaoReferente.motivoAlterado(this)" style="width:100%;box-sizing:border-box;">
+            <option value="">Selecione o motivo...</option>
+            ${opcoes}
+            <option value="${OUTROS}">OUTROS</option>
+          </select>
+          <input class="nac-rep-ref" placeholder="Descreva o motivo da reposição" maxlength="200" style="display:none;width:100%;box-sizing:border-box;">
+        </div>
+      </div>`;
+  }
+
+  function _visibilidade(r) {
+    const marcada = !!r.querySelector('.nac-rep-chk')?.checked;
+    const outros = r.querySelector('.nac-rep-motivo')?.value === OUTROS;
+    r.querySelector('.nac-rep-wrap').style.display = marcada ? 'flex' : 'none';
+    r.querySelector('.nac-rep-ref').style.display = (marcada && outros) ? 'block' : 'none';
+  }
+
+  // Desmarcar limpa motivo e texto (nada de valor "fantasma" ao remarcar)
+  function alternar(chk) {
+    const r = raiz(chk);
+    if (!r) return;
+    if (!chk.checked) {
+      r.querySelector('.nac-rep-motivo').value = '';
+      r.querySelector('.nac-rep-ref').value = '';
+    }
+    _visibilidade(r);
+  }
+
+  function motivoAlterado(sel) {
+    const r = raiz(sel);
+    if (!r) return;
+    const txt = r.querySelector('.nac-rep-ref');
+    if (sel.value === OUTROS) { _visibilidade(r); if (document.activeElement === sel) txt.focus(); }
+    else { txt.value = ''; _visibilidade(r); }
+  }
+
+  // Estado bruto da interface (usado para não perder o preenchimento ao re-renderizar)
+  function ler(r) {
+    if (!r) return { marcada: false, motivo: '', texto: '' };
+    return {
+      marcada: !!r.querySelector('.nac-rep-chk').checked,
+      motivo: r.querySelector('.nac-rep-motivo').value,
+      texto: r.querySelector('.nac-rep-ref').value,
+    };
+  }
+
+  function aplicar(r, e) {
+    if (!r) return;
+    r.querySelector('.nac-rep-chk').checked = !!e.marcada;
+    r.querySelector('.nac-rep-motivo').value = e.marcada ? (e.motivo || '') : '';
+    r.querySelector('.nac-rep-ref').value = e.marcada ? (e.texto || '') : '';
+    _visibilidade(r);
+  }
+
+  // Restaura um registro salvo: texto igual a uma opção → seleciona; outro texto → OUTROS
+  function setValor(r, reposicao, referente) {
+    const salvo = String(referente || '');
+    if (!reposicao) return aplicar(r, { marcada: false });
+    if (!salvo) return aplicar(r, { marcada: true });
+    if (REPOSICAO_MOTIVOS.includes(salvo)) return aplicar(r, { marcada: true, motivo: salvo });
+    aplicar(r, { marcada: true, motivo: OUTROS, texto: salvo });
+  }
+
+  // Valor para gravar: { reposicao, referente, erro }
+  function valor(r) {
+    const e = ler(r);
+    if (!e.marcada) return { reposicao: false, referente: '', erro: null };
+    const referente = e.motivo === OUTROS ? e.texto.trim() : e.motivo;
+    if (referente) return { reposicao: true, referente, erro: null };
+    return {
+      reposicao: true, referente: '',
+      erro: e.motivo === OUTROS ? 'Descreva o motivo da reposição.' : 'Selecione o motivo da reposição.',
+    };
+  }
+
+  return { html, alternar, motivoAlterado, ler, aplicar, setValor, valor };
+})();
+window.ReposicaoReferente = ReposicaoReferente;
+
+// Aplica a reposição ao corpo gravado: só envia as chaves quando marcada, ou ao
+// desmarcar uma aula que já tinha a coluna (aula comum segue funcionando sem a migração).
+function _nacAplicarReposicaoAoBody(body, rep, jaTinhaColuna) {
+  if (rep.reposicao) { body.reposicao = true; body.reposicao_referente = rep.referente; }
+  else if (jaTinhaColuna) { body.reposicao = false; body.reposicao_referente = null; }
+}
+
+function _nacMensagemErro(e) {
+  const m = String(e?.message || '');
+  if (/reposicao/i.test(m) && /(column|coluna|schema cache|PGRST204)/i.test(m)) {
+    return 'as colunas aulas.reposicao e aulas.reposicao_referente ainda não existem no banco. Crie-as no Supabase para gravar reposições.';
+  }
+  return PlanoVinculoAula.mensagemErro(e);
+}
+
+const _nacRepMesmo = () => document.querySelector('#nac-reposicao-box .nac-rep');
+
 let _nacMesmoBncc = null; // seletor do modo "Mesmo conteúdo"
 let _nacIndBncc = {};     // iso -> seletor de cada data (modo "Individual por data")
 
@@ -2770,12 +2830,14 @@ function _nacLimparSeletoresIndividual() {
 
 let _nacEditandoId = null;            // aula em edição no painel (null = criando)
 let _nacEditandoTemColunaPlano = false;
+let _nacEditandoTemColunaReposicao = false;
 
 // Volta o painel ao modo "Nova aula" (e limpa o que veio de uma edição)
 function _nacSairModoEdicao() {
   const estavaEditando = _nacEditandoId !== null;
   _nacEditandoId = null;
   _nacEditandoTemColunaPlano = false;
+  _nacEditandoTemColunaReposicao = false;
   const set = (id, fn) => { const el = document.getElementById(id); if (el) fn(el); };
   set('painel-nova-aula-titulo', el => el.textContent = 'Nova aula');
   set('painel-nova-aula-modos', el => el.style.display = 'flex');
@@ -2816,6 +2878,10 @@ function abrirPainelNovaAulaCal() {
 
   // Plano de aula do modo "Mesmo conteúdo": sempre começa sem plano
   PlanoVinculoAula.preencherSelect(document.getElementById('nac-plano'), '', true);
+
+  // Reposição do modo "Mesmo conteúdo": re-renderiza desmarcada a cada abertura
+  const repBox = document.getElementById('nac-reposicao-box');
+  if (repBox) repBox.innerHTML = ReposicaoReferente.html();
 }
 
 // Modo "Mesmo conteúdo": escolheu um plano → preenche tema e habilidades do painel
@@ -2878,6 +2944,10 @@ async function abrirPainelEditarAulaCal(aula) {
   document.getElementById('nac-conteudo').value = aula.descricao || '';
   PlanoVinculoAula.preencherSelect(document.getElementById('nac-plano'), aula.plano_doc_id ?? '', true);
 
+  // Reposição: restaura o motivo salvo (opção da lista ou OUTROS + texto)
+  _nacEditandoTemColunaReposicao = Object.prototype.hasOwnProperty.call(aula, 'reposicao');
+  ReposicaoReferente.setValor(_nacRepMesmo(), aula.reposicao, aula.reposicao_referente);
+
   const campoDisc = document.getElementById('nac-campo-disciplina');
   const selDisc = document.getElementById('nac-disciplina');
   if (campoDisc && selDisc && isFundamentalI()) {
@@ -2911,6 +2981,8 @@ async function salvarEdicaoAulaCal() {
   const descricao = document.getElementById('nac-conteudo').value.trim();
   if (!iso) { alertEl.textContent = 'Marque a data da aula no calendário.'; alertEl.style.display = 'block'; return; }
   if (!tema) { alertEl.textContent = 'Informe o tema da aula.'; alertEl.style.display = 'block'; return; }
+  const rep = ReposicaoReferente.valor(_nacRepMesmo());
+  if (rep.erro) { alertEl.textContent = rep.erro; alertEl.style.display = 'block'; return; }
 
   const btn = document.getElementById('btn-salvar-nova-aula-cal');
   btn.disabled = true;
@@ -2936,6 +3008,7 @@ async function salvarEdicaoAulaCal() {
     const planoSel = document.getElementById('nac-plano')?.value || '';
     if (planoSel) body.plano_doc_id = planoSel;
     else if (_nacEditandoTemColunaPlano) body.plano_doc_id = null;
+    _nacAplicarReposicaoAoBody(body, rep, _nacEditandoTemColunaReposicao);
 
     const atualizadas = await api(`aulas?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(body) });
     if (!atualizadas?.length) throw new Error('A aula não foi encontrada ou você não tem permissão para alterá-la.');
@@ -2953,7 +3026,7 @@ async function salvarEdicaoAulaCal() {
     atualizarContadorAulas();
     if (typeof mostrarToast === 'function') mostrarToast('Aula salva com sucesso!');
   } catch (e) {
-    alertEl.textContent = `Erro ao salvar: ${PlanoVinculoAula.mensagemErro(e)}`;
+    alertEl.textContent = `Erro ao salvar: ${_nacMensagemErro(e)}`;
     alertEl.style.display = 'block';
   } finally {
     btn.disabled = false;
@@ -3008,6 +3081,7 @@ function _renderFormNovaAulaCal() {
       conteudo: card.querySelector('.nac-ind-conteudo')?.value || '',
       habilidades: _nacIndBncc[iso] ? _nacIndBncc[iso].getSelecionadas() : [],
       plano: card.querySelector('.nac-ind-plano')?.value || '',
+      reposicao: ReposicaoReferente.ler(card.querySelector('.nac-rep')),
     };
   });
   _nacLimparSeletoresIndividual();
@@ -3030,6 +3104,7 @@ function _renderFormNovaAulaCal() {
         <label style="font-size:11px;">Tema</label>
         <input class="nac-ind-tema" placeholder="Ex: Revolução Industrial" style="width:100%;box-sizing:border-box;">
       </div>
+      ${ReposicaoReferente.html('margin-bottom:8px;')}
       <div class="field" style="margin-bottom:8px;">
         <label style="font-size:11px;">Conteúdo</label>
         <textarea class="nac-ind-conteudo" rows="2" placeholder="Conteúdos, estratégias, recursos..."
@@ -3051,6 +3126,7 @@ function _renderFormNovaAulaCal() {
       card.querySelector('.nac-ind-tema').value = anterior.tema;
       card.querySelector('.nac-ind-conteudo').value = anterior.conteudo;
       seletor.setSelecionadas(anterior.habilidades);
+      ReposicaoReferente.aplicar(card.querySelector('.nac-rep'), anterior.reposicao);
     }
     const selPlano = card.querySelector('.nac-ind-plano');
     selPlano.addEventListener('change', () => _nacPlanoIndividualAlterado(card, selPlano));
@@ -3078,18 +3154,23 @@ async function salvarNovaAulaCal() {
     const habilidades = _nacMesmoBncc ? _nacMesmoBncc.getSelecionadas() : [];
     const planoId = document.getElementById('nac-plano')?.value || '';
     if (!tema) { alertEl.textContent = 'Informe o tema da aula.'; alertEl.style.display = 'block'; return; }
+    const rep = ReposicaoReferente.valor(_nacRepMesmo());
+    if (rep.erro) { alertEl.textContent = rep.erro; alertEl.style.display = 'block'; return; }
     _calAulasDatasNovaAula.forEach(iso => {
-      bodies.push({
+      const body = {
         data: iso, nome: tema, descricao: conteudo, status: 'pendente',
         turma_id: turmaAtiva.id, turma_disciplina_id: turmaDisciplinaAtiva?.id || null,
         professor_id: profData.id,
         ...(planoId ? { plano_doc_id: planoId } : {})
-      });
+      };
+      _nacAplicarReposicaoAoBody(body, rep, false);
+      bodies.push(body);
       habilidadesPorIndice.push(habilidades);
     });
   } else {
     const cards = document.querySelectorAll('#painel-nova-aula-form-individual [data-iso]');
     let algumVazio = false;
+    let erroReposicao = null;
     cards.forEach(card => {
       const iso = card.dataset.iso;
       const tema = card.querySelector('.nac-ind-tema').value.trim();
@@ -3097,16 +3178,25 @@ async function salvarNovaAulaCal() {
       const habilidades = _nacIndBncc[iso] ? _nacIndBncc[iso].getSelecionadas() : [];
       const planoId = card.querySelector('.nac-ind-plano')?.value || '';
       if (!tema) { algumVazio = true; return; }
-      bodies.push({
+      const rep = ReposicaoReferente.valor(card.querySelector('.nac-rep'));
+      if (rep.erro) { if (!erroReposicao) erroReposicao = `${_formatarDataLabel(iso)}: ${rep.erro}`; return; }
+      const body = {
         data: iso, nome: tema, descricao: conteudo, status: 'pendente',
         turma_id: turmaAtiva.id, turma_disciplina_id: turmaDisciplinaAtiva?.id || null,
         professor_id: profData.id,
         ...(planoId ? { plano_doc_id: planoId } : {})
-      });
+      };
+      _nacAplicarReposicaoAoBody(body, rep, false);
+      bodies.push(body);
       habilidadesPorIndice.push(habilidades);
     });
     if (algumVazio || !bodies.length) {
       alertEl.textContent = 'Informe o tema de cada data.';
+      alertEl.style.display = 'block';
+      return;
+    }
+    if (erroReposicao) {
+      alertEl.textContent = erroReposicao;
       alertEl.style.display = 'block';
       return;
     }
@@ -3139,8 +3229,8 @@ async function salvarNovaAulaCal() {
     renderListaAulas();
     atualizarContadorAulas();
   } catch (e) {
-    alertEl.textContent = /plano_doc_id/i.test(String(e?.message || ''))
-      ? `Erro ao criar aula(s): ${PlanoVinculoAula.mensagemErro(e)}`
+    alertEl.textContent = /plano_doc_id|reposicao/i.test(String(e?.message || ''))
+      ? `Erro ao criar aula(s): ${_nacMensagemErro(e)}`
       : 'Erro ao criar aula(s). Tente novamente.';
     alertEl.style.display = 'block';
   } finally {
