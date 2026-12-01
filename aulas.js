@@ -104,38 +104,9 @@ function filtrarAulasTipo(el) {
 // .filter() no código, então não pode virar async sem quebrar
 // esses pontos de chamada.
 // ------------------------------------------------------------
-let _divisoesCache = null;       // [{ id, ordem, dataIni, dataFim }, ...] ordenado por ordem_divisao
-let _divisoesCacheTurmaId = null; // turma_id para o qual o cache acima é válido
-
-async function carregarDivisoesDaTurma(turma) {
-  if (!turma?.id) { _divisoesCache = null; _divisoesCacheTurmaId = null; return; }
-  if (_divisoesCacheTurmaId === turma.id && _divisoesCache) return; // já carregado
-
-  _divisoesCache = [];
-  _divisoesCacheTurmaId = turma.id;
-
-  if (!turma.periodo_letivo_id) return; // turma ainda sem vínculo de ano letivo — fica sem divisões
-
-  const matrizes = await api(
-    `matrizes_curriculares?escola_id=eq.${turma.escola_id}&periodo_letivo_id=eq.${turma.periodo_letivo_id}&select=id,parametro_id&limit=1`
-  ) || [];
-  const parametroId = matrizes[0]?.parametro_id;
-  if (!parametroId) return; // escola ainda não cadastrou matriz/parâmetro para este ano letivo
-
-  const divisoes = await api(
-    `parametro_divisoes?parametro_id=eq.${parametroId}&select=divisao_id,ordem_divisao,valor_divisao,data_inicio,data_fim&order=ordem_divisao.asc`
-  ) || [];
-
-  _divisoesCache = divisoes
-    .filter(d => d.data_inicio && d.data_fim) // ignora divisão sem data cadastrada ainda
-    .map(d => ({
-      id: d.divisao_id,
-      ordem: d.ordem_divisao,
-      valor: d.valor_divisao,
-      dataIni: d.data_inicio,
-      dataFim: d.data_fim
-    }));
-}
+// O cache (`_divisoesCache`) e o carregador agora vivem em divisoes.js —
+// núcleo único de divisões, compartilhado por todas as telas. Este arquivo
+// mantém apenas o consumo síncrono (trimestreDeAula, filtros, calendário).
 
 function dataAulaOnly(raw) {
   if (raw == null || raw === '') return '';
@@ -157,20 +128,19 @@ function trimestreDeAula(dataISO) {
   return 0;
 }
 
+// Filtro por divisão da tela de aulas. Os chips são gerados a partir das
+// divisões cadastradas no SIREDE (divisoesRenderChipsAulas), então funciona
+// com 3, 4, 5 ou mais divisões — nenhuma lista fixa aqui.
 function filtrarAulasTri(el) {
   if (el) {
     aulasTriFiltro = el.dataset.tri;
-    ['tri-todos','1','2','3'].forEach(v => {
-      const chip = document.getElementById('aulas-chip-' + v);
-      if (chip) chip.classList.remove('active');
-    });
+    document.querySelectorAll('#aulas-divisoes-chips .chip').forEach(chip => chip.classList.remove('active'));
     el.classList.add('active');
   }
   _calAulasAplicarFiltro();
   atualizarContadorAulas();
 }
 
-const _NOMES_TRI_AULA = { 1: '1º Tri', 2: '2º Tri', 3: '3º Tri' };
 const _DIAS_SEMANA_AULA = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 
 function _escAulaTxt(s) {
@@ -205,7 +175,7 @@ function _aulaPassaFiltros(a) {
 function _aulaCardHtml(a, opts = {}) {
   const detalhado = !!opts.detalhado;
   const tri = trimestreDeAula(a.data);
-  const triBadge = tri ? `<span style="font-size:10px;font-weight:700;color:var(--orange);background:#FFF0E6;padding:2px 7px;border-radius:20px;">${_NOMES_TRI_AULA[tri]}</span>` : '';
+  const triBadge = tri ? `<span style="font-size:10px;font-weight:700;color:var(--orange);background:#FFF0E6;padding:2px 7px;border-radius:20px;">${divisaoRotuloCurto(tri)}</span>` : '';
   const temChamada = chamadaCacheGet(a.id);
   const temChamadaEfetivo = temChamada === true;
   const chamadaTag = a.status === 'futura'
@@ -473,19 +443,11 @@ async function duplicarAulasSelecionadas() {
   }
 }
 
-const _metaAulasCache = {};
-
+// Meta de aulas vem de metas_aulas (SIREDE), por turma e divisão. Não existe
+// mais padrão 67/67/66: sem cadastro, devolve null e a tela informa a ausência.
 async function _getMetaAulas(turmaId, tri) {
-  const key = `${turmaId}::${tri}`;
-  if (_metaAulasCache[key] !== undefined) return _metaAulasCache[key];
-  const padrao = { 1: 67, 2: 67, 3: 66 };
-  let v = padrao[tri];
-  try {
-    const meta = await api(`metas_aulas?turma_id=eq.${turmaId}&trimestre=eq.${tri}&select=total_aulas&limit=1`);
-    if (meta && meta[0]) v = meta[0].total_aulas;
-  } catch(e) { }
-  _metaAulasCache[key] = v;
-  return v;
+  if (tri == null || tri === '') return null;
+  return divisoesMetaAulas(turmaId, tri);
 }
 
 async function atualizarContadorAulas() {
@@ -698,6 +660,7 @@ async function _carregarHabilidadesTextoPorAula() {
 async function carregarAulas(forcarReload = false) {
   if (forcarReload) cacheInvalidar(turmaAtiva.id);
   await carregarDivisoesDaTurma(turmaAtiva); // garante _divisoesCache pronto antes de qualquer trimestreDeAula()
+  divisoesPopularSelects();                 // seletores/filtros com as divisões reais do SIREDE
   const _tdIdAulas = turmaDisciplinaAtiva?.id;
   window.aulasTurma = aulasTurma = await apiCached(
     _tdIdAulas
@@ -804,9 +767,6 @@ window.salvarAula = async function() {
   alEl.style.display = 'none';
 
   try {
-  const tri = detectarTrimestreAtual().tri;
-  if (await verificarBloqueio(tri)) return;
-
   const dataStr = document.getElementById('aula-data').value;
   const nome = document.getElementById('aula-nome').value.trim(); // TEMA → salvo como nome
   if (!dataStr || !nome) {
@@ -826,6 +786,11 @@ window.salvarAula = async function() {
     alEl.style.display = 'block';
     return;
   }
+  // O bloqueio acompanha a divisão da DATA da aula (vigência do SIREDE),
+  // não "o trimestre de hoje" e não uma posição fixa.
+  const triAula = trimestreDeAula(dataISO);
+  if (triAula && await verificarBloqueio(triAula)) return;
+  const divisaoAula = divisaoDoDia(dataISO);
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
   const statusAuto = calcularStatusAuto(dataISO, editandoAulaId);
   const discVal = isFundamentalI() ? (document.getElementById('aula-disciplina')?.value || null) : null;
@@ -848,14 +813,16 @@ window.salvarAula = async function() {
   if (planoSel) body.plano_doc_id = planoSel;
   else if (editandoAulaId && _aulaModalTemColunaPlano) body.plano_doc_id = null;
 
+    // `divisao_id` só é gravado quando a coluna existe (probe no núcleo).
+    const bodyFinal = await divisoesComDivisaoId('aulas', body, divisaoAula);
     let aulaId = editandoAulaId;
     if (editandoAulaId) {
-      const atualizadas = await api(`aulas?id=eq.${editandoAulaId}`, { method: 'PATCH', body: JSON.stringify(body) });
+      const atualizadas = await api(`aulas?id=eq.${editandoAulaId}`, { method: 'PATCH', body: JSON.stringify(bodyFinal) });
       if (!atualizadas?.length) throw new Error('A aula não foi encontrada ou você não tem permissão para alterá-la.');
       const idx = aulasTurma.findIndex(a => a.id === editandoAulaId);
-      if (idx !== -1) aulasTurma[idx] = { ...aulasTurma[idx], ...body };
+      if (idx !== -1) aulasTurma[idx] = { ...aulasTurma[idx], ...bodyFinal };
     } else {
-      const res = await api('aulas', { method: 'POST', body: JSON.stringify(body) });
+      const res = await api('aulas', { method: 'POST', body: JSON.stringify(bodyFinal) });
       const nova = res?.[0];
       if (!nova?.id) throw new Error('O Supabase não confirmou a criação da aula. Verifique sua conexão e tente novamente.');
       aulaId = nova.id;
@@ -2199,7 +2166,7 @@ function _calAulasContexto() {
   const ctx = { restrito: tri > 0 || filtraAulas, faixa: null, porData: {}, meses: null };
 
   if (tri > 0) {
-    const div = (_divisoesCache || []).find(d => d.ordem === tri);
+    const div = divisaoPorOrdem(tri) || divisaoPorId(tri);
     ctx.faixa = div
       ? { ini: dataAulaOnly(div.dataIni), fim: dataAulaOnly(div.dataFim) }
       : { ini: '9999-12-31', fim: '0000-01-01' }; // trimestre sem datas cadastradas: nada aparece
@@ -2988,8 +2955,8 @@ async function salvarEdicaoAulaCal() {
   btn.disabled = true;
   btn.textContent = 'Salvando...';
   try {
-    const tri = detectarTrimestreAtual().tri;
-    if (await verificarBloqueio(tri)) return;
+    const triAula = trimestreDeAula(iso);
+    if (triAula && await verificarBloqueio(triAula)) return;
 
     const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
     const body = {
@@ -3010,10 +2977,11 @@ async function salvarEdicaoAulaCal() {
     else if (_nacEditandoTemColunaPlano) body.plano_doc_id = null;
     _nacAplicarReposicaoAoBody(body, rep, _nacEditandoTemColunaReposicao);
 
-    const atualizadas = await api(`aulas?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    const bodyFinal = await divisoesComDivisaoId('aulas', body, divisaoDoDia(iso));
+    const atualizadas = await api(`aulas?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(bodyFinal) });
     if (!atualizadas?.length) throw new Error('A aula não foi encontrada ou você não tem permissão para alterá-la.');
     const idx = aulasTurma.findIndex(a => String(a.id) === String(id));
-    if (idx !== -1) aulasTurma[idx] = { ...aulasTurma[idx], ...body };
+    if (idx !== -1) aulasTurma[idx] = { ...aulasTurma[idx], ...bodyFinal };
 
     await _salvarVinculosHabilidadesAula(id, _nacMesmoBncc ? _nacMesmoBncc.getSelecionadas() : []);
     await _carregarHabilidadesTextoPorAula();

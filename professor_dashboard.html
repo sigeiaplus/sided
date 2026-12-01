@@ -1124,13 +1124,8 @@
             <button class="chip" id="aulas-chip-lecionadas" data-tipo="lecionada" onclick="filtrarAulasTipo(this)" style="font-size:12px;padding:6px 16px;border-color:#22C55E;color:#166534;">Aulas lecionadas</button>
             <button class="chip" id="aulas-chip-futuras" data-tipo="futura" onclick="filtrarAulasTipo(this)" style="font-size:12px;padding:6px 16px;border-color:#3B82F6;color:#1D4ED8;">Aulas futuras</button>
             <div style="flex:1;min-width:80px;"></div>
-            <!-- Trimestre -->
-            <div style="display:flex;gap:4px;">
-              <button class="chip orange active" id="aulas-chip-tri-todos" data-tri="todos" onclick="filtrarAulasTri(this)" style="font-size:11px;padding:4px 10px;">Todos</button>
-              <button class="chip orange" id="aulas-chip-1" data-tri="1" onclick="filtrarAulasTri(this)" style="font-size:11px;padding:4px 10px;">1º Tri</button>
-              <button class="chip orange" id="aulas-chip-2" data-tri="2" onclick="filtrarAulasTri(this)" style="font-size:11px;padding:4px 10px;">2º Tri</button>
-              <button class="chip orange" id="aulas-chip-3" data-tri="3" onclick="filtrarAulasTri(this)" style="font-size:11px;padding:4px 10px;">3º Tri</button>
-            </div>
+            <!-- Divisão — chips gerados pelo SIREDE (divisoesRenderChipsAulas) -->
+            <div id="aulas-divisoes-chips" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
           </div>
         </div>
 
@@ -1490,9 +1485,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
           <div style="font-size:13px;color:var(--text-muted);">Seleciona a divisão para visualização:</div>
           <select id="sel-aval-tri" onchange="filtrarTriSelect(this.value)" style="padding:7px 16px;background:var(--white);border:1.5px solid var(--border);border-radius:20px;font-family:'Sora',sans-serif;font-size:13px;font-weight:600;color:var(--text);outline:none;cursor:pointer;">
-            <option value="1">1º Trimestre</option>
-            <option value="2">2º Trimestre</option>
-            <option value="3">3º Trimestre</option>
+            <!-- Opções preenchidas por divisoes.js (nomes reais do SIREDE) -->
           </select>
         </div>
 
@@ -1530,9 +1523,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <select id="sel-rel-tri" onchange="abrirRelatorioUI(parseInt(this.value))" style="padding:7px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:12px;color:var(--text);outline:none;">
-              <option value="1">1º Trimestre</option>
-              <option value="2">2º Trimestre</option>
-              <option value="3">3º Trimestre</option>
+              <!-- Opções preenchidas por divisoes.js (nomes reais do SIREDE) -->
             </select>
             <select id="sel-rel-ordem" onchange="ordenarRelatorio(this.value)" style="padding:7px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:12px;color:var(--text);outline:none;">
               <option value="alfa">Ordem alfabética</option>
@@ -2160,9 +2151,7 @@
         <div class="field">
           <label>Trimestre</label>
           <select id="aval-tri" onchange="if (_isGrupoTipo(document.getElementById('aval-tipo').value)) _renderChecklistGrupo();">
-            <option value="1">1º Trimestre</option>
-            <option value="2">2º Trimestre</option>
-            <option value="3">3º Trimestre</option>
+            <!-- Opções preenchidas por divisoes.js (nomes reais do SIREDE) -->
           </select>
         </div>
       </div>
@@ -2317,9 +2306,7 @@
       <div class="field">
         <label>Trimestre</label>
         <select id="cnt-tri" onchange="cnt_carregarDados()" style="width:100%;padding:10px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:13px;color:var(--text);outline:none;">
-          <option value="1">1º Trimestre</option>
-          <option value="2">2º Trimestre</option>
-          <option value="3">3º Trimestre</option>
+          <!-- Opções preenchidas por divisoes.js (nomes reais do SIREDE) -->
         </select>
       </div>
 
@@ -2547,6 +2534,7 @@
 <script src="/context-guard.js"></script>
 <script src="/router.js"></script>
 <script src="/utils.js"></script>
+<script src="/divisoes.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/calendario.js"></script>
 <script src="/aulas.js"></script>

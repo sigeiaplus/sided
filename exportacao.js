@@ -1,7 +1,9 @@
 // IMPRESSÃO — PLANILHA GERAL
 function imprimirRelatorioGeral() {
-  const tri = document.getElementById('sel-rel-tri').value;
-  const nomesTri = { 1: '1º Trimestre', 2: '2º Trimestre', 3: '3º Trimestre' };
+  // Divisão ativa no seletor; se vazio, a divisão vigente do SIREDE.
+  const tri = parseInt(document.getElementById('sel-rel-tri')?.value || '', 10) || divisaoPadraoValor();
+  // Rótulo real da divisão (nunca "4º Trimestre" para a recuperação).
+  const rotuloDiv = divisaoRotuloValor(tri);
   const thead = document.getElementById('relatorio-thead').innerHTML;
   const tbody = document.getElementById('relatorio-body').innerHTML;
   const turma = turmaAtiva?.nome || '';
@@ -23,7 +25,7 @@ function imprimirRelatorioGeral() {
     .rodape { margin-top: 24px; font-size: 11px; color: #999; text-align: right; }
   </style></head><body>
   <h2>Relatório Geral — ${turma}</h2>
-  <div class="sub">${escola} · Professor(a): ${prof} · ${nomesTri[tri] || ''}</div>
+  <div class="sub">${escola} · Professor(a): ${prof} · ${rotuloDiv}</div>
   <table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>
   <div class="rodape">Gerado em ${new Date().toLocaleDateString('pt-BR')} pelo SIDED+</div>
   <script>window.onload=()=>{window.print();}<\/script>
@@ -43,11 +45,8 @@ function imprimirFichaAluno() {
   const escola = document.getElementById('sidebar-escola-display')?.textContent || '';
   const prof = document.getElementById('sidebar-prof-nome-display')?.textContent || '';
 
-  // expandir todos os trimestres para impressão
-  [1,2,3].forEach(tri => {
-    const el = document.getElementById(`ficha-tri-${tri}`);
-    if (el) el.style.display = 'block';
-  });
+  // expandir todos os blocos de divisão para impressão (quantidade dinâmica)
+  document.querySelectorAll('[id^="ficha-tri-"]').forEach(el => { el.style.display = 'block'; });
 
   const lista = document.getElementById('ficha-notas-lista').innerHTML;
 

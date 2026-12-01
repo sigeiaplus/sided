@@ -16,20 +16,49 @@ function formatarData(iso) {
 // Converte string DD/MM/YYYY para YYYY-MM-DD
 function parseDateBR(str) { const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (!m) return null; return `${m[3]}-${m[2]}-${m[1]}`; }
 
-// Detecta o trimestre atual com base na data de hoje
-function detectarTrimestreAtual() {
-  const hoje = new Date();
-  const ano = hoje.getFullYear();
-  const tri1Inicio = new Date(`${ano}-02-04`);
-  const tri1Fim    = new Date(`${ano}-05-20`);
-  const tri2Inicio = new Date(`${ano}-05-21`);
-  const tri2Fim    = new Date(`${ano}-09-09`);
-  const tri3Inicio = new Date(`${ano}-09-10`);
-  const tri3Fim    = new Date(`${ano}-12-18`);
-  if (hoje >= tri1Inicio && hoje <= tri1Fim) return { tri: 1, label: `1º Trimestre — ${ano}`, inicio: tri1Inicio, fim: tri1Fim };
-  if (hoje >= tri2Inicio && hoje <= tri2Fim) return { tri: 2, label: `2º Trimestre — ${ano}`, inicio: tri2Inicio, fim: tri2Fim };
-  if (hoje >= tri3Inicio && hoje <= tri3Fim) return { tri: 3, label: `3º Trimestre — ${ano}`, inicio: tri3Inicio, fim: tri3Fim };
-  // fora do período letivo — retorna o mais próximo
-  if (hoje < tri1Inicio) return { tri: 1, label: `1º Trimestre — ${ano}`, inicio: tri1Inicio, fim: tri1Fim };
-  return { tri: 3, label: `3º Trimestre — ${ano}`, inicio: tri3Inicio, fim: tri3Fim };
+// ── DIVISÃO ATUAL (dinâmica) ────────────────────────────────────────────────
+// Nenhuma data pedagógica fixa: a divisão é a que o SIREDE cadastrou com
+// vigência cobrindo a data consultada (parametro_divisoes.data_inicio/data_fim,
+// lidos pelo núcleo divisoes.js).
+//
+// `tri` continua sendo devolvido com o mesmo nome (compatibilidade com as
+// chamadas antigas) e contém a `ordem_divisao` da divisão vigente. Quando
+// nenhuma vigência cobre a data — ou nenhuma divisão foi cadastrada — `tri`
+// vem null e `mensagem` explica o que falta no SIREDE. Não existe fallback
+// silencioso para "1º/3º trimestre".
+function detectarTrimestreAtual(dataRef) {
+  const iso = typeof dataRef === 'string' && dataRef
+    ? (typeof dataAulaOnly === 'function' ? dataAulaOnly(dataRef) : dataRef.slice(0, 10))
+    : new Date().toISOString().slice(0, 10);
+  const ano = iso.slice(0, 4);
+  const divs = (typeof divisoesTurmaAtiva === 'function') ? divisoesTurmaAtiva() : [];
+  const div = (typeof divisaoDoDia === 'function') ? divisaoDoDia(iso) : null;
+
+  if (div) {
+    return {
+      tri: div.ordem,
+      divisao: div,
+      divisaoId: div.id,
+      recuperacao: typeof divisaoEhRecuperacao === 'function' ? divisaoEhRecuperacao(div) : false,
+      vigente: true,
+      inicio: div.dataIni || null,
+      fim: div.dataFim || null,
+      label: `${(typeof divisaoRotulo === 'function' ? divisaoRotulo(div) : 'Divisão')} — ${ano}`,
+      mensagem: ''
+    };
+  }
+
+  const mensagem = !divs.length
+    ? 'Nenhuma divisão cadastrada para esta turma no SIREDE.'
+    : `A data ${iso.split('-').reverse().join('/')} não está na vigência de nenhuma divisão cadastrada.`;
+  return { tri: null, divisao: null, divisaoId: null, recuperacao: false, vigente: false, inicio: null, fim: null, label: 'Divisão não identificada', mensagem };
+}
+
+// Versão assíncrona: garante a carga das divisões da turma ativa antes de
+// identificar a divisão da data (usada ao abrir telas e ao salvar lançamentos).
+async function detectarDivisaoAtual(dataRef) {
+  if (typeof turmaAtiva !== 'undefined' && turmaAtiva && typeof divisoesGarantirDaTurma === 'function') {
+    await divisoesGarantirDaTurma(turmaAtiva);
+  }
+  return detectarTrimestreAtual(dataRef);
 }

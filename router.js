@@ -335,8 +335,11 @@ async function _executarAbrirPagina(pagina, opts = {}) {
       case 'avaliacoes': {
         document.getElementById('notas-screen').style.display = 'none';
         document.getElementById('aval-turma-titulo').textContent = `${turmaAtiva.codigo || ''} — ${turmaAtiva.nome || ''} — ${turmaAtiva.disciplina || ''} — ${turmaAtiva.turno || ''} — ${turmaAtiva.escolas?.nome || ''}`;
-        const triAtual = detectarTrimestreAtual().tri;
-        const sel = document.getElementById('sel-aval-tri'); if (sel) sel.value = String(triAtual);
+        // Seletor de divisão: opções e seleção vêm do núcleo (SIREDE).
+        divisoesPopularSelects();
+        const triPadrao = divisaoPadraoValor();
+        const sel = document.getElementById('sel-aval-tri');
+        if (sel && triPadrao != null) sel.value = String(triPadrao);
         atualizarCabecalho({ info: 'Avaliações', titulo: nome, detalhe: 'Voltar à turma', voltarFn: 'voltarTurma', cor: '#FF8C38' });
         atualizarHeaderMobile('Avaliações', nome, true, true);
         if (typeof _inicializarFiltroDiscAval === 'function') await _inicializarFiltroDiscAval();

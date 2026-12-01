@@ -15,8 +15,10 @@ async function carregarRelatorio(tri) {
     document.getElementById('relatorio-total-alunos').textContent = `Total de alunos: ${alunosTurma.length}`;
 
     const avalTri = avaliacoesTurma.filter(a => a.trimestre === tri && a.tipo !== 'recuperacao' && !_isNotaFinal(a));
-    const media = tri === 3 ? 24 : 18;
-    const totalEsperado = tri === 3 ? 40 : 30;
+    // Pontuação e média mínima vêm do parâmetro da divisão (SIREDE).
+    const divisaoRel = (typeof divisaoPorValor === 'function') ? divisaoPorValor(tri) : null;
+    const totalEsperado = (typeof divisaoValor === 'function') ? divisaoValor(divisaoRel) : null;
+    const media = (typeof divisaoMediaMinima === 'function') ? divisaoMediaMinima(divisaoRel) : null;
 
     // Buscar notas (avaliações normais + recuperação trimestral)
     let notasTri = [];
@@ -90,12 +92,12 @@ async function carregarRelatorio(tri) {
           }, 0);
           notasPorDisc[d] = soma;
         });
-        // Em Fundamental I, limitar cada disciplina a 30 pts
-        const somaCalc = Object.values(notasPorDisc).reduce((s, v) => s + Math.min(v, 30), 0);
+        // Em Fundamental I, limitar cada disciplina ao valor da divisão (antes era 30 fixo)
+        const somaCalc = Object.values(notasPorDisc).reduce((s, v) => s + (totalEsperado == null ? v : Math.min(v, totalEsperado)), 0);
         // Usar nota confirmada se existir
         const notaFechada = notasConfirmadasMap.hasOwnProperty(a.id) ? notasConfirmadasMap[a.id] : null;
         const total = notaFechada !== null ? notaFechada : somaCalc;
-        return { aluno: a, notasPorDisc, discsSet, total, notaFechada, faltas: faltasPorAluno[a.id] || 0, abaixo: total < media, media, totalEsperado };
+        return { aluno: a, notasPorDisc, discsSet, total, notaFechada, faltas: faltasPorAluno[a.id] || 0, abaixo: media != null ? total < media : false, media, totalEsperado };
       });
     } else {
       // Fundamental II: colunas por avaliação (comportamento original)
@@ -118,11 +120,15 @@ async function carregarRelatorio(tri) {
           return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0)
                    + (n && n.recuperacao_paralela !== null ? Number(n.recuperacao_paralela || 0) : 0);
         }, 0);
-        const somaCalc = somaBase + somaRecPar + somaRecup;
+        // Regra aprovada: a recuperação substitui o resultado do trimestre
+        // somente quando for maior (não soma).
+        const somaCalc = (typeof divisaoConsideraMaiorNota === 'function')
+          ? divisaoConsideraMaiorNota(somaBase + somaRecPar, somaRecup)
+          : somaBase + somaRecPar + somaRecup;
         // Usar nota confirmada se existir
         const notaFechada = notasConfirmadasMap.hasOwnProperty(a.id) ? notasConfirmadasMap[a.id] : null;
         const total = notaFechada !== null ? notaFechada : somaCalc;
-        return { aluno: a, notasAluno, total, notaFechada, faltas: faltasPorAluno[a.id] || 0, abaixo: total < media, media, totalEsperado };
+        return { aluno: a, notasAluno, total, notaFechada, faltas: faltasPorAluno[a.id] || 0, abaixo: media != null ? total < media : false, media, totalEsperado };
       });
     }
 
@@ -154,8 +160,8 @@ function renderRelatorio(dados, avalTri) {
         : r.notasAluno.map(n => `<td style="color:${n.nota===null?'var(--text-muted)':'var(--text)'};">${n.naoRealizado ? '<span style="font-size:11px;color:var(--text-muted);">N.R.</span>' : (n.nota !== null && n.nota !== undefined ? Number(n.nota).toFixed(1) : '—')}</td>`).join('')
       }
       <td style="font-weight:700;color:${r.abaixo?'#C0392B':'var(--success)'};">
-        ${r.total.toFixed(1)}<span style="font-weight:400;font-size:11px;color:var(--text-muted);"> / ${r.totalEsperado}</span>
-        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.abaixo?'⚠ Abaixo da média ('+r.media+')':'✓ Acima da média'}</div>
+        ${r.total.toFixed(1)}<span style="font-weight:400;font-size:11px;color:var(--text-muted);"> / ${r.totalEsperado ?? '—'}</span>
+        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.media == null ? 'Pontuação da divisão não cadastrada' : (r.abaixo?'⚠ Abaixo da média ('+r.media+')':'✓ Acima da média')}</div>
       </td>
       <td style="font-weight:700;color:${r.notaFechada !== null ? '#7C3AED' : 'var(--text-muted)'};text-align:center;">
         ${r.notaFechada !== null
@@ -363,16 +369,26 @@ async function abrirFichaAluno(alunoId) {
   const todasAvals = avaliacoesTurma;
   let totalNotasAno = 0, totalEsperadoAno = 0;
 
-  // notas por trimestre
-  const porTri = { 1: [], 2: [], 3: [] };
-  todasAvals.forEach(av => { if (porTri[av.trimestre]) porTri[av.trimestre].push(av); });
+  // Notas por divisão (a chave é o valor legado `trimestre`, que guarda a
+  // ordem_divisao). Nenhuma lista fixa: percorre o que o SIREDE cadastrou.
+  const divsFicha = divisoesTurmaAtiva();
+  const porTri = {};
+  divsFicha.forEach(d => { if (d.ordem != null) porTri[d.ordem] = []; });
+  todasAvals.forEach(av => {
+    const k = av.trimestre == null ? '' : av.trimestre;
+    if (!porTri[k]) porTri[k] = [];
+    porTri[k].push(av);
+  });
 
-  // maxPorTri/mediaPorTri: antes eram fixos (30/30/40 e 18/18/24).
-  // Agora vêm de valoresDaDivisao(), que consulta parametro_divisoes.
-  // Mantido como objeto {1:x, 2:y, 3:z} para não precisar reescrever
-  // os consumidores abaixo que fazem maxPorTri[tri].
-  const maxPorTri = { 1: valoresDaDivisao(1).max, 2: valoresDaDivisao(2).max, 3: valoresDaDivisao(3).max };
-  const mediaPorTri = { 1: valoresDaDivisao(1).mediaMin, 2: valoresDaDivisao(2).mediaMin, 3: valoresDaDivisao(3).mediaMin };
+  // maxPorTri/mediaPorTri vêm de parametro_divisoes (valor e média mínima),
+  // por divisão configurada — sem 30/30/40 e 18/18/24 fixos.
+  const maxPorTri = {};
+  const mediaPorTri = {};
+  divsFicha.forEach(d => {
+    if (d.ordem == null) return;
+    maxPorTri[d.ordem] = divisaoValor(d);
+    mediaPorTri[d.ordem] = divisaoMediaMinima(d);
+  });
 
   // buscar notas e faltas
   const _tdId = turmaDisciplinaAtiva?.id;
@@ -415,52 +431,72 @@ async function abrirFichaAluno(alunoId) {
   const totalAulas = (todasChamadas||[]).length;
   const pctFreq = totalAulas > 0 ? (((totalAulas - totalFaltas) / totalAulas) * 100).toFixed(0) : 100;
 
-  // calcular totais anuais
+  // Calcular totais anuais por divisão configurada no SIREDE. A recuperação
+  // final não é somada à pontuação anual: ela substitui o resultado apenas
+  // quando for maior (regra aprovada).
   let somaAno = 0;
   const isFundI = isFundamentalI();
-  [1,2,3].forEach(tri => {
-    // Se existe nota confirmada para este trimestre, usar ela diretamente
+  const recuperacoesAno = [];
+  divsFicha.forEach(divAno => {
+    const tri = divAno.ordem;
+    if (tri == null) return;
+    // Se existe nota confirmada para esta divisão, usar ela diretamente
     if (notasConfAluno.hasOwnProperty(tri)) {
-      somaAno += notasConfAluno[tri];
-      totalEsperadoAno += maxPorTri[tri];
+      if (divisaoEhRecuperacao(divAno)) recuperacoesAno.push(notasConfAluno[tri]);
+      else { somaAno += Number(notasConfAluno[tri]); totalEsperadoAno += Number(maxPorTri[tri] || 0); }
       return;
     }
-    const avNorm = porTri[tri].filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+    const avNorm = (porTri[tri] || []).filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+    let somaDivAno = 0;
     if (isFundI) {
-      // Fundamental I: somar por disciplina, máximo 30 por disciplina
+      // Fundamental I: somar por disciplina, teto = valor da divisão
+      const limiteDisc = maxPorTri[tri];
       const discsSet = [...new Set(avNorm.map(a => a.disciplina).filter(Boolean))].sort();
       discsSet.forEach(d => {
         const avalsDisc = avNorm.filter(av => av.disciplina === d);
         let somaDisc = 0;
         avalsDisc.forEach(av => {
           const n = mapNotas[av.id];
-          if (n && !n.nao_realizado && n.nota !== null) {
-            somaDisc += Number(n.nota);
-          }
+          if (n && !n.nao_realizado && n.nota !== null) somaDisc += Number(n.nota);
         });
-        somaAno += Math.min(somaDisc, 30); // Limitar a 30 por disciplina
+        somaDivAno += limiteDisc == null ? somaDisc : Math.min(somaDisc, limiteDisc);
       });
     } else {
-      // Outros: somar normalmente (nota + recuperacao_paralela)
+      // Outros: nota + recuperacao_paralela, e a recuperação do trimestre
+      // entra pela regra da maior nota (não soma).
+      let somaBase = 0;
       avNorm.forEach(av => {
         const n = mapNotas[av.id];
-        if (n && !n.nao_realizado && n.nota !== null) somaAno += Number(n.nota);
-        if (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) somaAno += Number(n.recuperacao_paralela);
+        if (n && !n.nao_realizado && n.nota !== null) somaBase += Number(n.nota);
+        if (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) somaBase += Number(n.recuperacao_paralela);
       });
+      const avRecupTri = (porTri[tri] || []).filter(a => a.tipo === 'recuperacao');
+      let somaRecupTri = 0;
+      avRecupTri.forEach(av => {
+        const n = mapNotas[av.id];
+        if (n && !n.nao_realizado && n.nota !== null) somaRecupTri += Number(n.nota);
+      });
+      somaDivAno = divisaoConsideraMaiorNota(somaBase, somaRecupTri) ?? somaBase;
     }
-    totalEsperadoAno += maxPorTri[tri];
+    if (divisaoEhRecuperacao(divAno)) {
+      recuperacoesAno.push(somaDivAno);
+      return; // recuperação final não soma na pontuação anual
+    }
+    somaAno += Number(somaDivAno || 0);
+    totalEsperadoAno += Number(maxPorTri[tri] || 0);
   });
+  recuperacoesAno.forEach(v => { somaAno = divisaoConsideraMaiorNota(somaAno, v) ?? somaAno; });
   const pctNotas = totalEsperadoAno > 0 ? ((somaAno / totalEsperadoAno) * 100).toFixed(0) : 0;
 
   // preencher resumo
   document.getElementById('ficha-notas-resumo').textContent = `${somaAno.toFixed(1)}/${totalEsperadoAno} — ${pctNotas}%`;
   document.getElementById('ficha-faltas-resumo').textContent = `${totalFaltas}/${totalAulas} — ${100 - parseInt(pctFreq)}%`;
 
-  // montar lista de trimestres
+  // montar lista de divisões (dinâmica, nomes reais do SIREDE)
   const ano = new Date().getFullYear();
-  const nomesTri = { 1: '1º Trimestre', 2: '2º Trimestre', 3: '3º Trimestre' };
 
-  document.getElementById('ficha-notas-lista').innerHTML = [1,2,3].map(tri => {
+  document.getElementById('ficha-notas-lista').innerHTML = divsFicha.map(div => {
+    const tri = div.ordem;
     const avNorm = porTri[tri].filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
     const avRecup = porTri[tri].filter(a => a.tipo === 'recuperacao');
     const isFundI = isFundamentalI();
@@ -522,10 +558,10 @@ async function abrirFichaAluno(alunoId) {
     return `
     <div style="margin-bottom:10px;">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:${abaixo?'#FFF0F0':'var(--white)'};border:1.5px solid ${abaixo?'#FBBFBF':'var(--border)'};border-radius:10px;cursor:pointer;" onclick="toggleFichaTri('ficha-tri-${tri}',this)">
-        <span style="font-size:13px;font-weight:700;color:${abaixo?'#C0392B':'var(--text)'};">${nomesTri[tri]} — ${ano}</span>
+        <span style="font-size:13px;font-weight:700;color:${abaixo?'#C0392B':'var(--text)'};">${divisaoRotulo(div)} — ${ano}</span>
         <div style="display:flex;align-items:center;gap:10px;">
           ${notaConfTri !== null ? `<span style="font-size:9px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;padding:2px 6px;font-weight:700;">✎ confirmada</span>` : ''}
-          <span style="font-size:14px;font-weight:700;color:${abaixo?'#C0392B':'var(--purple)'};">${somaTri.toFixed(1)}/${maxPorTri[tri]}</span>
+          <span style="font-size:14px;font-weight:700;color:${abaixo?'#C0392B':'var(--purple)'};">${somaTri.toFixed(1)}/${maxPorTri[tri] ?? '—'}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${abaixo?'#C0392B':'var(--purple)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         </div>
       </div>
@@ -570,30 +606,39 @@ async function abrirFichaAluno(alunoId) {
 
   // ── Gráfico de evolução trimestral ───────────────────────────────────────
   (function renderGraficoEvolucao() {
-    // Calcular somaTri para cada trimestre usando a mesma lógica
-    const pontos = [1, 2, 3].map(tri => {
-      const avNorm = porTri[tri].filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+    // Calcular somaTri por divisão configurada no SIREDE (quantidade dinâmica)
+    const pontos = divsFicha.map(div => {
+      const tri = div.ordem;
+      const listaDiv = porTri[tri] || [];
+      const avNorm = listaDiv.filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+      const avRecup = listaDiv.filter(a => a.tipo === 'recuperacao');
       const notaConfTri = notasConfAluno.hasOwnProperty(tri) ? notasConfAluno[tri] : null;
       let soma = 0;
       if (notaConfTri !== null) {
         soma = notaConfTri;
       } else if (isFundI) {
+        const limiteDiscGraph = maxPorTri[tri];
         const discsSet = [...new Set(avNorm.map(a => a.disciplina).filter(Boolean))];
         discsSet.forEach(d => {
           const avalsDisc = avNorm.filter(av => av.disciplina === d);
-          let somaDisc = avalsDisc.reduce((s, av) => {
+          const somaDisc = avalsDisc.reduce((s, av) => {
             const n = mapNotas[av.id];
             return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
           }, 0);
-          soma += Math.min(somaDisc, 30);
+          soma += limiteDiscGraph == null ? somaDisc : Math.min(somaDisc, limiteDiscGraph);
         });
       } else {
-        soma = avNorm.reduce((s, av) => {
+        const somaBaseGraph = avNorm.reduce((s, av) => {
           const n = mapNotas[av.id];
           const nv = (n && !n.nao_realizado && n.nota !== null) ? Number(n.nota) : 0;
           const rv = (n && n.recuperacao_paralela != null) ? Number(n.recuperacao_paralela) : 0;
           return s + nv + rv;
         }, 0);
+        const somaRecupGraph = avRecup.reduce((s, av) => {
+          const n = mapNotas[av.id];
+          return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
+        }, 0);
+        soma = divisaoConsideraMaiorNota(somaBaseGraph, somaRecupGraph) ?? somaBaseGraph;
       }
       return { tri, soma, max: maxPorTri[tri], media: mediaPorTri[tri] };
     });
@@ -607,9 +652,13 @@ async function abrirFichaAluno(alunoId) {
     const chartW = W - padL - padR;
     const chartH = H - padT - padB;
 
-    // Y scale: 0 to max possible (max do maior trimestre)
-    const maxY = Math.max(...pontos.map(p => p.max));
-    const toX = (i) => padL + (i / 2) * chartW;
+    if (!pontos.length) { graficoEl.style.display = 'none'; return; }
+
+    // Y scale: 0 até a maior pontuação cadastrada nas divisões
+    const maxY = Math.max(...pontos.map(p => Number(p.max) || 0), 1);
+    // X: distribui os pontos conforme a quantidade REAL de divisões
+    const passosX = Math.max(1, pontos.length - 1);
+    const toX = (i) => padL + (i / passosX) * chartW;
     const toY = (v) => padT + chartH - (v / maxY) * chartH;
 
     // Media mínima média ponderada simplificada (18/30 = 60%)
@@ -642,7 +691,7 @@ async function abrirFichaAluno(alunoId) {
         `;
       }).join('')}
       <!-- Labels eixo X -->
-      ${pontos.map((p, i) => `<text x="${toX(i)}" y="${padT + chartH + 16}" text-anchor="middle" fill="#6E7BA8" font-size="10" font-family="Sora,sans-serif">${p.tri}º Tri</text>`).join('')}
+      ${pontos.map((p, i) => `<text x="${toX(i)}" y="${padT + chartH + 16}" text-anchor="middle" fill="#6E7BA8" font-size="10" font-family="Sora,sans-serif">${divisaoRotuloCurto(divisaoPorValor(p.tri)) || (p.tri + 'ª')}</text>`).join('')}
       <!-- Label eixo Y (máximo) -->
       <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" fill="#6E7BA8" font-size="9" font-family="Sora,sans-serif">${maxY}</text>
       <text x="${padL - 4}" y="${padT + chartH + 4}" text-anchor="end" fill="#6E7BA8" font-size="9" font-family="Sora,sans-serif">0</text>
@@ -851,26 +900,14 @@ async function renderFichaFaltas(alunoId) {
       return db.localeCompare(da);
     });
 
-    // Agrupar por trimestre
-    const triDatas = {
-      1: { ini: `-02-04`, fim: `-05-20`, label: '1º Trimestre' },
-      2: { ini: `-05-21`, fim: `-09-09`, label: '2º Trimestre' },
-      3: { ini: `-09-10`, fim: `-12-18`, label: '3º Trimestre' },
-    };
-    const ano = new Date().getFullYear();
-    function getTri(dataISO) {
-      if (!dataISO) return null;
-      for (const [tri, d] of Object.entries(triDatas)) {
-        if (dataISO >= `${ano}${d.ini}` && dataISO <= `${ano}${d.fim}`) return parseInt(tri);
-      }
-      return null;
-    }
-
-    const grupos = { 1: [], 2: [], 3: [], null: [] };
+    // Agrupar pela divisão da vigência da aula (núcleo) — sem datas fixas.
+    const grupos = {};
     sorted.forEach(f => {
       const dataISO = f.aulas?.data ? dataAulaOnly(f.aulas.data) : null;
-      const tri = getTri(dataISO);
-      grupos[tri === null ? 'null' : tri].push({ ...f, dataISO });
+      const tri = (typeof trimestreDeAula === 'function') ? trimestreDeAula(dataISO) : null;
+      const chave = tri ? String(tri) : 'null';
+      if (!grupos[chave]) grupos[chave] = [];
+      grupos[chave].push({ ...f, dataISO });
     });
 
     // O contador exibido reflete faltas que realmente contam (exclui abonadas)
@@ -882,14 +919,19 @@ async function renderFichaFaltas(alunoId) {
       <span style="font-size:12px;font-weight:700;color:#DC2626;">Total: ${faltasCount} falta${faltasCount !== 1 ? 's' : ''}${abonadasCount ? ` (${abonadasCount} abonada${abonadasCount !== 1 ? 's' : ''}, não contam)` : ''}</span>
     </div>`;
 
-    [1, 2, 3].forEach(tri => {
-      const lista = grupos[tri];
-      if (!lista.length) return;
+    const ordensFaltas = [...new Set([
+      ...divisoesTurmaAtiva().filter(d => d.ordem != null).map(d => d.ordem),
+      ...Object.keys(grupos).filter(k => k !== 'null')
+    ])].sort((a, b) => Number(a) - Number(b));
+
+    ordensFaltas.forEach(tri => {
+      const lista = grupos[String(tri)];
+      if (!lista?.length) return;
       const contamTri = lista.filter(f => !f.falta_abonada).length;
       html += `
         <div style="margin-bottom:14px;">
           <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;padding:6px 10px;background:#F1F5F9;border-radius:6px;">
-            ${triDatas[tri].label} — ${contamTri} falta${contamTri !== 1 ? 's' : ''}
+            ${divisaoRotuloValor(tri, { fallback: `Divisão ${tri}` })} — ${contamTri} falta${contamTri !== 1 ? 's' : ''}
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${lista.map(f => {
@@ -937,9 +979,10 @@ function _bloqueioCacheLer(tri) {
 }
 function _bloqueioCacheSet(tri, v) { _bloqueioCache[_bloqueioKey(tri)] = { v, ts: Date.now() }; }
 
-// Verifica se o trimestre está fechado para a turma ativa
+// Verifica se a DIVISÃO está fechada para a turma ativa. `tri` é a
+// `ordem_divisao` gravada na coluna legada `trimestre`.
 async function trimestresEstaFechado(tri) {
-  if (!turmaAtiva) return false;
+  if (!turmaAtiva || tri == null || tri === '') return false;
   const cached = _bloqueioCacheLer(tri);
   if (cached !== undefined) return cached;
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
@@ -956,8 +999,10 @@ async function trimestresEstaFechado(tri) {
 async function verificarBloqueio(tri) {
   const bloqueado = await trimestresEstaFechado(tri);
   if (bloqueado) {
-    if (typeof mostrarErro === 'function') mostrarErro('Este trimestre está fechado. Contate o Administrador para reabrir.');
-    else mostrarToast('Este trimestre está fechado. Contate o Administrador para reabrir.');
+    const rotulo = (typeof divisaoRotuloValor === 'function' ? divisaoRotuloValor(tri) : '') || 'esta divisão';
+    const msg = `A divisão "${rotulo}" está fechada. Somente visualização — contate o Administrador para reabrir.`;
+    if (typeof mostrarErro === 'function') mostrarErro(msg);
+    else mostrarToast(msg);
     return true;
   }
   return false;
@@ -1248,14 +1293,14 @@ renderRelatorio = function(dados, avalTri) {
       // Fundamental I: colunas são disciplinas, max 30 cada
       tds.slice(1, tds.length - 1).forEach(td => {
         const val = parseFloat(td.textContent);
-        if (!isNaN(val)) { td.dataset.nota = val; td.dataset.max = 30; }
+        if (!isNaN(val)) { td.dataset.nota = val; td.dataset.max = divisaoValorDe(document.getElementById('sel-rel-tri')?.value) ?? 0; }
       });
     } else {
       // notas individuais
       // max vem de valoresDaDivisao() (compartilhada com avaliacoes.js);
       // fallback seguro para 30 se o cache ainda não tiver sido carregado
-      const tri = parseInt(document.getElementById('sel-rel-tri')?.value || '1');
-      const max = valoresDaDivisao(tri).max;
+      const tri = divisaoPadraoValor();
+      const max = divisaoValorDe(tri);
       // última td antes da de faltas é o total — anotar
       if (tds.length >= 2) {
         const tdTotal = tds[tds.length - 2];

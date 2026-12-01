@@ -281,12 +281,10 @@ async function carregarHabilidadesPlanejamento() {
   if (typeof window.iniciarCardHabilidadesBncc === 'function') window.iniciarCardHabilidadesBncc();
 }
 
-const _NOMES_TRIMESTRE = { 1: '1º tri', 2: '2º tri', 3: '3º tri' };
-
 function _nomeTrimestreDaHabilidade(h) {
-  const div = (_divisoesCache || []).find(d => String(d.id) === String(h.divisao_id));
+  const div = divisaoPorId(h.divisao_id) || divisaoPorOrdem(h.divisao_id);
   if (!div) return '';
-  return _NOMES_TRIMESTRE[div.ordem] || div.valor || '';
+  return divisaoRotulo(div);
 }
 
 function _renderHabilidadesPlanejamento() {
@@ -400,9 +398,14 @@ function _toggleTurmaExtraCriacao(el) {
 function _preencherSelectDivisoesPlanejamento() {
   const sel = document.getElementById('hab-plan-divisao');
   if (!sel) return;
-  const divisoes = _divisoesCache || [];
+  // Divisões completas da turma ativa (nome/tipo/vigência do SIREDE).
+  const divisoes = divisoesTurmaAtiva();
+  if (!divisoes.length) {
+    sel.innerHTML = '<option value="">Nenhuma divisão cadastrada no SIREDE</option>';
+    return;
+  }
   sel.innerHTML = '<option value="">Selecione a divisão...</option>' +
-    divisoes.map(d => `<option value="${d.id}">${_NOMES_TRIMESTRE[d.ordem] || d.valor || ('Divisão ' + d.ordem)}</option>`).join('');
+    divisoes.map(d => `<option value="${d.id}">${divisaoRotulo(d)}</option>`).join('');
 }
 
 async function salvarHabilidadePlanejamento() {

@@ -56,42 +56,45 @@ async function popularSeletorDivisoes(profData) {
       ? todasTurmaDisciplinas
       : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
 
-    // Descobre os parametro_id distintos entre as turmas do professor
-    const periodoLetivoIds = [...new Set(tdList.map(td => td.turmas?.periodo_letivo_id).filter(Boolean))];
-    const escolaIds = [...new Set(tdList.map(td => td.turmas?.escola_id).filter(Boolean))];
+    // Divisões reais: carregadas pelo núcleo divisoes.js (parametro_divisoes +
+    // divisoes), por contexto escola + periodo letivo. Nenhuma lista fixa de
+    // trimestres: o que o SIREDE cadastrar é o que aparece aqui.
+    const contextos = [...new Map(tdList.map(td => {
+      const t = td.turmas || {};
+      if (!t.escola_id || !t.periodo_letivo_id) return null;
+      return [`${t.escola_id}::${t.periodo_letivo_id}`, { escolaId: t.escola_id, periodoId: t.periodo_letivo_id }];
+    }).filter(Boolean)).values()];
 
-    let divisoes = [];
-    if (periodoLetivoIds.length && escolaIds.length) {
-      const matrizes = await api(
-        `matrizes_curriculares?escola_id=in.(${escolaIds.join(',')})&periodo_letivo_id=in.(${periodoLetivoIds.join(',')})&select=parametro_id`
-      ) || [];
-      const parametroIds = [...new Set(matrizes.map(m => m.parametro_id).filter(Boolean))];
-      if (parametroIds.length) {
-        divisoes = await api(
-          `parametro_divisoes?parametro_id=in.(${parametroIds.join(',')})&select=ordem_divisao,data_inicio,data_fim&order=ordem_divisao`
-        ) || [];
-      }
+    for (const ctx of contextos) {
+      await divisoesCarregarContexto(ctx.escolaId, ctx.periodoId);
     }
 
-    // Deduplica por ordem_divisao (caso haja mais de um parametro com a mesma ordem)
-    const porOrdem = {};
-    divisoes.forEach(d => { if (!porOrdem[d.ordem_divisao]) porOrdem[d.ordem_divisao] = d; });
-    ftDivisoesDisponiveis = Object.values(porOrdem).sort((a,b) => a.ordem_divisao - b.ordem_divisao);
+    // Deduplica por ordem_divisao (a mesma ordem pode existir em parâmetros de escolas diferentes)
+    const porOrdem = new Map();
+    contextos.forEach(ctx => {
+      divisoesDoContexto(ctx.escolaId, ctx.periodoId).forEach(d => {
+        if (d.ordem == null) return;
+        if (!porOrdem.has(d.ordem)) porOrdem.set(d.ordem, d);
+      });
+    });
+    ftDivisoesDisponiveis = [...porOrdem.values()].sort((a, b) => a.ordem - b.ordem);
 
-    // Fallback: se a escola ainda não cadastrou parametro_divisoes, usa os 3
-    // trimestres padrão (mesmo comportamento de antes, mas só como fallback)
+    const selHeader = document.getElementById('ft-sel-tri');
+
+    // Sem configuração não se inventam trimestres: informa o que falta no SIREDE.
     if (!ftDivisoesDisponiveis.length) {
-      ftDivisoesDisponiveis = [1,2,3].map(o => ({ ordem_divisao: o, data_inicio: null, data_fim: null }));
+      lista.innerHTML = `<div style="color:#E24B4A;text-align:center;padding:20px;font-size:13px;">
+        Nenhuma divisão configurada para as turmas deste professor. Cadastre as divisões do período letivo no SIREDE.
+      </div>`;
+      selHeader.innerHTML = '';
+      return;
     }
-
-    const nomesTri = {1:'1º Trimestre', 2:'2º Trimestre', 3:'3º Trimestre'};
-    const fmtData = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR') : null;
 
     lista.innerHTML = ftDivisoesDisponiveis.map(d => {
-      const label = nomesTri[d.ordem_divisao] || `Divisão ${d.ordem_divisao}`;
-      const periodo = (d.data_inicio && d.data_fim) ? `${fmtData(d.data_inicio)} — ${fmtData(d.data_fim)}` : 'Período não cadastrado';
+      const label = divisaoRotulo(d);
+      const periodo = divisaoVigenciaTexto(d);
       return `
-        <div class="ft-divisao-opcao" data-ordem="${d.ordem_divisao}" onclick="selecionarDivisaoFechamento(${d.ordem_divisao}, this)"
+        <div class="ft-divisao-opcao" data-ordem="${d.ordem}" onclick="selecionarDivisaoFechamento(${d.ordem}, this)"
           style="border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:all 0.15s;">
           <div style="font-size:14px;font-weight:700;color:var(--text);">${label}</div>
           <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${periodo}</div>
@@ -99,9 +102,8 @@ async function popularSeletorDivisoes(profData) {
     }).join('');
 
     // Popula também o seletor do cabeçalho (usado depois de já estar dentro do fechamento)
-    const selHeader = document.getElementById('ft-sel-tri');
     selHeader.innerHTML = ftDivisoesDisponiveis.map(d =>
-      `<option value="${d.ordem_divisao}">${nomesTri[d.ordem_divisao] || `Divisão ${d.ordem_divisao}`}</option>`
+      `<option value="${d.ordem}">${divisaoRotulo(d)}</option>`
     ).join('');
 
   } catch (e) {
@@ -177,32 +179,17 @@ async function carregarDadosFechamento(profData, tri) {
     const alunos = await api(`alunos?turma_id=eq.${t.id}&select=id`) || [];
     const totalAlunos = alunos.length;
 
-    const padrao = { 1: 67, 2: 67, 3: 66 };
-    let diasLetivos = padrao[tri];
-    try {
-      const metaRes = await api(`metas_aulas?turma_id=eq.${t.id}&trimestre=eq.${tri}&select=total_aulas&limit=1`);
-      if (metaRes && metaRes[0]) diasLetivos = metaRes[0].total_aulas;
-    } catch(e) { /* usa padrão */ }
+    // Meta de aulas vem de metas_aulas (SIREDE), por turma e divisão.
+    // Sem cadastro, a turma fica em pendência — não se assume 67/67/66.
+    const diasLetivos = await divisoesMetaAulas(t.id, tri);
 
-    // Datas do trimestre vêm agora de parametro_divisoes (cadastradas
-    // na tela do SIPRO), via turma → periodo_letivo_id → matriz →
-    // parametro_id. Substitui o antigo _triDatas hardcoded/duplicado.
-    let _triIni = null, _triFim = null;
-    if (t.periodo_letivo_id) {
-      const _matrizes = await api(
-        `matrizes_curriculares?escola_id=eq.${t.escola_id}&periodo_letivo_id=eq.${t.periodo_letivo_id}&select=parametro_id&limit=1`
-      ) || [];
-      const _parametroId = _matrizes[0]?.parametro_id;
-      if (_parametroId) {
-        const _divisao = await api(
-          `parametro_divisoes?parametro_id=eq.${_parametroId}&ordem_divisao=eq.${tri}&select=data_inicio,data_fim&limit=1`
-        ) || [];
-        if (_divisao[0]?.data_inicio && _divisao[0]?.data_fim) {
-          _triIni = _divisao[0].data_inicio;
-          _triFim = _divisao[0].data_fim;
-        }
-      }
-    }
+    // Datas da divisão vêm do núcleo divisoes.js (parametro_divisoes, via
+    // turma → periodo_letivo_id → matriz → parametro_id), carregado uma vez
+    // por contexto e reaproveitado por toda a tela.
+    await divisoesGarantirDaTurma(t);
+    const _divisaoAtual = divisaoDaTurma(t, tri);
+    const _triIni = _divisaoAtual?.dataIni || null;
+    const _triFim = _divisaoAtual?.dataFim || null;
     // Fallback: se a turma ainda não tem período letivo vinculado, ou a
     // escola ainda não cadastrou as datas da divisão, não filtra por
     // data (evita usar data errada de outra escola/ano silenciosamente).
@@ -243,9 +230,12 @@ async function carregarDadosFechamento(profData, tri) {
       }
       aulasComChamada = idsComChamada.size;
     }
-    const temPendAulas = aulasComChamada < totalAulasCriadas;
+    const temPendAulas = diasLetivos == null ? true : aulasComChamada < totalAulasCriadas;
+    const temPendMeta = diasLetivos == null;
 
-    const maxPontosTri = tri === 3 ? 40 : 30;
+    // Pontuação da divisão vem de parametro_divisoes.valor_divisao. Sem valor
+    // cadastrado, a pendência fica explícita — não se assume 30/40.
+    const maxPontosTri = divisaoValor(_divisaoAtual);
     const avais = await api(`avaliacoes?turma_disciplina_id=eq.${td.id}&trimestre=eq.${tri}&tipo=eq.normal&select=id,nome,pontos`)
       || await api(`avaliacoes?turma_id=eq.${t.id}&professor_id=eq.${profData.id}&trimestre=eq.${tri}&tipo=eq.normal&select=id,nome,pontos`)
       || [];
@@ -259,11 +249,16 @@ async function carregarDadosFechamento(profData, tri) {
       notas.forEach(n => { if (n.nota !== null || n.nao_realizado) contPorAval[n.avaliacao_id] = (contPorAval[n.avaliacao_id]||0)+1; });
       avaisNormais.forEach(av => { if ((contPorAval[av.id]||0) >= totalAlunos) pontosLancados += Number(av.pontos); });
     }
-    const temPendNotas = pontosLancados < maxPontosTri;
+    // Pendências conforme o TIPO DE LANÇAMENTO da divisão: tipos sem avaliação
+    // (ex.: lançamento apenas de frequência) não exigem nota lançada.
+    const tipoLancDiv = _divisaoAtual?.tipoLancamento || null;
+    const exigeNota = !tipoLancDiv || /avalia|soma|nota|conceito/i.test(String(tipoLancDiv));
+    const temPendNotas = !exigeNota ? false : (maxPontosTri == null ? true : pontosLancados < maxPontosTri);
     const status = (temPendAulas || temPendNotas) ? 'pendencia' : 'apta';
     return [{ turma: t, td, status, disciplina: discNome, p: {
       totalAulasCriadas, aulasLecionadas: aulasComChamada, temPendAulas,
-      pontosLancados, maxPontosTri, temPendNotas
+      temPendMeta, diasLetivos, tipoLancamento: _divisaoAtual?.tipoLancamento || null,
+      pontosLancados, maxPontosTri, temPendNotas, configDivisaoOk: maxPontosTri != null
     }}];
   }))).flat();
 
@@ -343,7 +338,8 @@ function renderFechamentoCategoria(categoria) {
       <div style="margin-top:12px;">
         <div style="display:flex;gap:16px;font-size:12px;margin-bottom:10px;flex-wrap:wrap;justify-content:flex-end;">
           <span style="color:${r.p.temPendAulas?'#E24B4A':'var(--text-muted)'};">Aulas lecionadas: <strong>${r.p.aulasLecionadas}/${r.p.totalAulasCriadas}</strong></span>
-          <span style="color:${r.p.temPendNotas?'#E24B4A':'var(--text-muted)'};">Notas registradas: <strong>${r.p.pontosLancados}/${r.p.maxPontosTri}</strong></span>
+          ${r.p.temPendMeta ? `<span style="color:#B45309;background:#FEF3C7;padding:2px 8px;border-radius:6px;">Meta de aulas não cadastrada em metas_aulas</span>` : ''}
+          <span style="color:${r.p.temPendNotas?'#E24B4A':'var(--text-muted)'};">Notas registradas: <strong>${r.p.pontosLancados}/${r.p.maxPontosTri ?? '—'}</strong></span>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
           <button onclick="irParaTurma('${r.turma.id}','aulas')" style="padding:7px 14px;border-radius:8px;border:none;background:${r.p.temPendAulas?'#E24B4A':'#9CA3AF'};color:#fff;font-family:'Sora',sans-serif;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;">
@@ -369,7 +365,8 @@ function renderFechamentoCategoria(categoria) {
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;">
         <div style="display:flex;gap:12px;font-size:12px;color:var(--text-muted);">
           <span>Aulas lecionadas: <strong>${r.p.aulasLecionadas}/${r.p.totalAulasCriadas}</strong></span>
-          <span>Notas: <strong>${r.p.pontosLancados}/${r.p.maxPontosTri}</strong></span>
+          ${r.p.temPendMeta ? `<span style="color:#B45309;background:#FEF3C7;padding:2px 8px;border-radius:6px;">Meta de aulas não cadastrada em metas_aulas</span>` : ''}
+          <span>Notas: <strong>${r.p.pontosLancados}/${r.p.maxPontosTri ?? '—'}</strong></span>
         </div>
         <button onclick="confirmarFecharTrimestre('${r.td.id}', '${r.disciplina||''}', this)"
           style="padding:9px 20px;border-radius:10px;border:none;background:#22C55E;color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;"
@@ -407,14 +404,18 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
   const tdObj = ftResultados.find(r => r.td?.id === tdId || String(r.td?.id) === String(tdId));
   const turmaId = tdObj?.turma?.id;
   try {
+    const tdObjDiv = ftResultados.find(r => r.td?.id === tdId || String(r.td?.id) === String(tdId));
+    const divisaoFechada = divisaoPorValor(ftTriAtivo) || tdObjDiv?.p?.divisao || null;
     const body = {
       turma_disciplina_id: tdId,
       turma_id: turmaId || null,
-      trimestre: ftTriAtivo,
+      trimestre: ftTriAtivo, // compatibilidade: a ordem da divisão
       fechado_em: new Date().toISOString()
     };
-    await api('trimestres_fechados', { method: 'POST', body: JSON.stringify(body) });
-    mostrarToast('Trimestre fechado com sucesso!');
+    // `divisao_id` só é gravado depois de confirmar que a coluna existe.
+    const bodyFinal = await divisoesComDivisaoId('trimestres_fechados', body, divisaoFechada);
+    await api('trimestres_fechados', { method: 'POST', body: JSON.stringify(bodyFinal) });
+    mostrarToast('Divisão fechada com sucesso! Somente visualização até o Administrador reabrir.');
     btn.textContent = '✓ Fechado!';
     btn.style.background = '#22C55E';
     Object.keys(_bloqueioCache).forEach(k => { if (k.endsWith(`::${ftTriAtivo}`)) delete _bloqueioCache[k]; });

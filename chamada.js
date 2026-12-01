@@ -587,14 +587,15 @@ async function salvarChamada() {
 
   try {
   if (typeof showLoading === 'function') showLoading('Salvando chamada...');
-  const tri = detectarTrimestreAtual().tri;
-  if (await verificarBloqueio(tri)) return;
   const aulaId = wrap._aulaId;
   if (!aulaId || !alunosTurma.length) {
     if (typeof mostrarErro === 'function') mostrarErro('Não foi possível salvar: confira se a aula e os alunos estão carregados.');
     return;
   }
   const aulaAtual = aulasTurma.find(a => a.id === aulaId);
+  // O bloqueio acompanha a divisão da DATA DA AULA (vigência do SIREDE).
+  const tri = aulaAtual ? trimestreDeAula(aulaAtual.data) : detectarTrimestreAtual().tri;
+  if (tri && await verificarBloqueio(tri)) return;
   const rows = alunosTurma.map(a => _linhaChamadaAluno(aulaId, a));
 
   // Salva a chamada de uma única aula: DELETE (limpa registros antigos) →
