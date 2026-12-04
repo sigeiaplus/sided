@@ -3,7 +3,11 @@ let _relatorioCargaToken = 0;
 
 async function carregarRelatorio(tri) {
   garantirOpcaoTotalRelatorio();
-  if (String(tri).toLowerCase() === 'total') return carregarRelatorioTotal();
+  if (String(tri).toLowerCase() === 'total' ||
+      (Number.isNaN(Number(tri)) && document.getElementById('sel-rel-tri')?.value === 'total')) {
+    _relatorioTotalAtivo = true;
+    return carregarRelatorioTotal();
+  }
   tri = parseInt(tri) || 1;
   const token = ++_relatorioCargaToken;
   if (!await garantirContextoCompleto()) { mostrarToast('Selecione uma turma para continuar.'); return; }
@@ -181,14 +185,37 @@ function renderRelatorio(dados, avalTri) {
 }
 
 // ── TOTAL: pontuação de todas as divisões + soma ─────────────────────────────
-// Garante a opção "TOTAL" no seletor de divisões do relatório (idempotente).
+// Garante a opção "TOTAL" no seletor de divisões do relatório (idempotente) e
+// intercepta a troca do filtro: ao escolher TOTAL, o handler original do select
+// (que converte o valor para número e cai na 1ª divisão) não é executado.
+let _relatorioTotalAtivo = false;
 function garantirOpcaoTotalRelatorio() {
   const sel = document.getElementById('sel-rel-tri');
-  if (!sel || Array.from(sel.options).some(o => String(o.value).toLowerCase() === 'total')) return;
-  const opt = document.createElement('option');
-  opt.value = 'total';
-  opt.textContent = 'TOTAL';
-  sel.appendChild(opt);
+  if (!sel) return;
+  const addOpcao = () => {
+    if (!Array.from(sel.options).some(o => String(o.value).toLowerCase() === 'total')) {
+      const opt = document.createElement('option');
+      opt.value = 'total';
+      opt.textContent = 'TOTAL';
+      sel.appendChild(opt);
+    }
+    if (_relatorioTotalAtivo && sel.value !== 'total') sel.value = 'total';
+  };
+  addOpcao();
+  if (sel.dataset.totalHook) return;
+  sel.dataset.totalHook = '1';
+  // Fase de captura no próprio select: roda antes do onchange inline
+  sel.addEventListener('change', function (ev) {
+    if (sel.value === 'total') {
+      ev.stopImmediatePropagation();
+      _relatorioTotalAtivo = true;
+      carregarRelatorioTotal();
+    } else {
+      _relatorioTotalAtivo = false;
+    }
+  }, true);
+  // Se outro código recriar as opções, repõe TOTAL e a seleção
+  new MutationObserver(addOpcao).observe(sel, { childList: true });
 }
 
 // Pontuação de um aluno em UMA divisão (mesma regra da ficha do aluno):
@@ -225,6 +252,8 @@ function _somaDivisaoAlunoTotal(div, alunoId, avalsDiv, notasMap, confMap, isFun
 
 async function carregarRelatorioTotal() {
   const token = ++_relatorioCargaToken;
+  _relatorioTotalAtivo = true;
+  garantirOpcaoTotalRelatorio();
   if (!await garantirContextoCompleto()) { mostrarToast('Selecione uma turma para continuar.'); return; }
   try {
     await garantirAlunosTurma();
