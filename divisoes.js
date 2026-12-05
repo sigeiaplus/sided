@@ -234,7 +234,36 @@ async function divisoesGarantirDaTurma(turma) {
 // ── VALIDAÇÃO DE CONFIGURAÇÃO ────────────────────────────────────────────────
 // Configuração obrigatória ausente é informada no console (uma vez por divisão)
 // em vez de ser substituída por um valor inventado. Nada é gravado no banco.
-const _DIVISOES_FORMULAS_CONHECIDAS = new Set(['', 'soma', 'somatorio', 'somatório']);
+const _DIVISOES_FORMULAS_CONHECIDAS = new Set(['soma', 'somatorio', 'somatório']);
+
+function _divisoesFormulaNorm(d) {
+  return String(d?.formula || '').trim().toLowerCase();
+}
+
+// Fórmula vazia = divisão sem fórmula cadastrada: a soma das avaliações é o
+// cálculo padrão do SIDED+ (informado no console, sem alarme para o professor).
+// Fórmula preenchida e diferente de soma = configuração que o SIDED+ NÃO sabe
+// calcular: nunca é tratada como soma em silêncio (aviso visível + bloqueio de
+// fechamento; veja divisaoFormulaNaoSuportada).
+function divisaoFormulaNaoSuportada(div) {
+  const f = _divisoesFormulaNorm(div);
+  return !!f && !_DIVISOES_FORMULAS_CONHECIDAS.has(f) && !divisaoEhRecuperacao(div);
+}
+
+function divisaoFormulaMensagem(div) {
+  return `A divisão "${divisaoRotulo(div)}" usa a fórmula de cálculo "${div.formula}", que o SIDED+ ainda não calcula. ` +
+         `Os totais exibidos são apenas a soma das avaliações e podem não corresponder à regra da escola.`;
+}
+
+// Aviso que o professor enxerga (uma vez por divisão) + registro no console.
+function _divisoesAvisoVisivel(chave, mensagem) {
+  if (_divisoesAvisos.has(chave)) return;
+  _divisoesAviso(chave, mensagem);
+  try {
+    if (typeof mostrarErro === 'function') mostrarErro(mensagem);
+    else if (typeof mostrarToast === 'function') mostrarToast(mensagem);
+  } catch (_) { /* tela ainda não montada: o console já registrou */ }
+}
 
 function divisoesValidarConfiguracao(divisoes) {
   (divisoes || []).forEach(d => {
@@ -247,10 +276,11 @@ function divisoesValidarConfiguracao(divisoes) {
       _divisoesAviso('sem-vigencia-div-' + d.id,
         `divisão "${rotulo}" sem data_inicio/data_fim em parametro_divisoes: ela não entra no calendário até o cadastro no SIREDE.`);
     }
-    const formula = String(d.formula || '').trim().toLowerCase();
-    if (formula && !_DIVISOES_FORMULAS_CONHECIDAS.has(formula) && !divisaoEhRecuperacao(d)) {
-      _divisoesAviso('formula-div-' + d.id,
-        `divisão "${rotulo}" usa formula_calculo "${d.formula}", que o SIDED+ não interpreta; o cálculo segue somando as avaliações.`);
+    if (divisaoFormulaNaoSuportada(d)) {
+      _divisoesAvisoVisivel('formula-div-' + d.id, divisaoFormulaMensagem(d));
+    } else if (!_divisoesFormulaNorm(d) && !divisaoEhRecuperacao(d)) {
+      _divisoesAviso('formula-vazia-div-' + d.id,
+        `divisão "${rotulo}" sem formula_calculo em parametro_divisoes: usando a soma das avaliações (padrão do SIDED+).`);
     }
   });
 }
@@ -314,6 +344,17 @@ function divisaoDaTurma(turma, divisaoOuOrdem) {
   const lista = divisoesDaTurma(turma);
   const chave = String(divisaoOuOrdem);
   return lista.find(d => String(d.id) === chave) || lista.find(d => String(d.ordem) === chave) || null;
+}
+
+// Busca para valores da coluna legada `trimestre`, que o SIDED+ grava com a
+// `ordem_divisao`. A ORDEM tem prioridade: `divisao_id` e `ordem` são números
+// de universos diferentes e podem coincidir (ex.: divisão id 3 com ordem 1 e
+// outra de ordem 3), então preferir o id trocaria a divisão em silêncio.
+function divisaoDaTurmaPorOrdem(turma, valor) {
+  if (valor == null || valor === '') return null;
+  const lista = divisoesDaTurma(turma);
+  const chave = String(valor);
+  return lista.find(d => String(d.ordem) === chave) || lista.find(d => String(d.id) === chave) || null;
 }
 
 // Divisões completas da turma ativa (nome, tipo, valor, fórmula, vigência, flags).
@@ -456,7 +497,7 @@ function divisoesInvalidar(escolaId, periodoLetivoId) {
 // dois sem presumir quantas divisões existem.
 function divisaoPorValor(valor) {
   if (valor == null || valor === '') return null;
-  return divisaoDaTurma(turmaAtivaRef(), valor);
+  return divisaoDaTurmaPorOrdem(turmaAtivaRef(), valor);
 }
 
 function turmaAtivaRef() {
@@ -570,8 +611,18 @@ async function divisoesColunaExiste(tabela, coluna = 'divisao_id') {
     const r = await api(`${tabela}?select=${coluna}&limit=1`);
     existe = Array.isArray(r);
   } catch (e) {
-    _divisoesAviso('coluna-' + k,
-      `${tabela}.${coluna} ainda não existe; gravando apenas a coluna legada (trimestre). Migração documentada em PENDENCIAS.`);
+    const msg = String(e?.message || '');
+    // Só decide "a coluna não existe" quando o banco disse isso. Falha de rede,
+    // sessão ou permissão NÃO pode virar "sem coluna" para o resto da sessão
+    // (os lançamentos seguintes perderiam o divisao_id sem aviso).
+    if (/does not exist|schema cache|42703|PGRST204/i.test(msg)) {
+      _divisoesAviso('coluna-' + k,
+        `${tabela}.${coluna} ainda não existe; gravando apenas a coluna legada (trimestre).`);
+    } else {
+      _divisoesAviso('coluna-incerta-' + k,
+        `não foi possível confirmar ${tabela}.${coluna} (${msg}); gravando só a coluna legada desta vez e tentando de novo na próxima gravação.`);
+      return false; // sem cache: a próxima gravação refaz a verificação
+    }
   }
   _divisoesColunas.set(k, existe);
   return existe;
@@ -593,6 +644,17 @@ function divisaoConsideraMaiorNota(notaBase, notaRecuperacao) {
   if (rec == null) return base;
   if (base == null) return rec;
   return Math.max(base, rec);
+}
+
+// Resultado da divisão com recuperação, no MESMO critério da tela de lançamento
+// (avaliacoes.js): a nota da recuperação substitui o resultado somente quando
+// for maior, e a recuperação paralela da avaliação de recuperação é um ajuste
+// somado DEPOIS. Relatório, ficha e gráfico usam esta função para não
+// divergirem do lançamento.
+function divisaoResultadoComRecuperacao(base, notaRecuperacao, paralelaRecuperacao) {
+  const par = Number(paralelaRecuperacao || 0);
+  const r = divisaoConsideraMaiorNota(base, notaRecuperacao);
+  return (r == null ? null : r + par);
 }
 
 // Resumo anual: soma das divisões normais + recuperação aplicada pela regra

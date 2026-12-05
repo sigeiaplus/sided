@@ -117,14 +117,18 @@ async function carregarRelatorio(tri) {
         // Soma das notas da avaliação de recuperação trimestral
         const somaRecup = avalRecup.reduce((s, av) => {
           const n = notasMap[a.id]?.[av.id];
-          return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0)
-                   + (n && n.recuperacao_paralela !== null ? Number(n.recuperacao_paralela || 0) : 0);
+          return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
+        }, 0);
+        const somaRecupPar = avalRecup.reduce((s, av) => {
+          const n = notasMap[a.id]?.[av.id];
+          return s + (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined ? Number(n.recuperacao_paralela || 0) : 0);
         }, 0);
         // Regra aprovada: a recuperação substitui o resultado do trimestre
-        // somente quando for maior (não soma).
-        const somaCalc = (typeof divisaoConsideraMaiorNota === 'function')
-          ? divisaoConsideraMaiorNota(somaBase + somaRecPar, somaRecup)
-          : somaBase + somaRecPar + somaRecup;
+        // somente quando for maior (não soma); a paralela da recuperação é
+        // ajuste somado depois — igual à tela de lançamento (avaliacoes.js).
+        const somaCalc = (typeof divisaoResultadoComRecuperacao === 'function')
+          ? divisaoResultadoComRecuperacao(somaBase + somaRecPar, somaRecup, somaRecupPar)
+          : somaBase + somaRecPar + somaRecup + somaRecupPar;
         // Usar nota confirmada se existir
         const notaFechada = notasConfirmadasMap.hasOwnProperty(a.id) ? notasConfirmadasMap[a.id] : null;
         const total = notaFechada !== null ? notaFechada : somaCalc;
@@ -471,12 +475,13 @@ async function abrirFichaAluno(alunoId) {
         if (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) somaBase += Number(n.recuperacao_paralela);
       });
       const avRecupTri = (porTri[tri] || []).filter(a => a.tipo === 'recuperacao');
-      let somaRecupTri = 0;
+      let somaRecupTri = 0, somaRecupTriPar = 0;
       avRecupTri.forEach(av => {
         const n = mapNotas[av.id];
         if (n && !n.nao_realizado && n.nota !== null) somaRecupTri += Number(n.nota);
+        if (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) somaRecupTriPar += Number(n.recuperacao_paralela);
       });
-      somaDivAno = divisaoConsideraMaiorNota(somaBase, somaRecupTri) ?? somaBase;
+      somaDivAno = divisaoResultadoComRecuperacao(somaBase, somaRecupTri, somaRecupTriPar) ?? somaBase;
     }
     if (divisaoEhRecuperacao(divAno)) {
       recuperacoesAno.push(somaDivAno);
@@ -638,7 +643,11 @@ async function abrirFichaAluno(alunoId) {
           const n = mapNotas[av.id];
           return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
         }, 0);
-        soma = divisaoConsideraMaiorNota(somaBaseGraph, somaRecupGraph) ?? somaBaseGraph;
+        const somaRecupGraphPar = avRecup.reduce((s, av) => {
+          const n = mapNotas[av.id];
+          return s + (n && n.recuperacao_paralela != null ? Number(n.recuperacao_paralela) : 0);
+        }, 0);
+        soma = divisaoResultadoComRecuperacao(somaBaseGraph, somaRecupGraph, somaRecupGraphPar) ?? somaBaseGraph;
       }
       return { tri, soma, max: maxPorTri[tri], media: mediaPorTri[tri] };
     });

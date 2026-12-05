@@ -187,7 +187,7 @@ async function carregarDadosFechamento(profData, tri) {
     // turma → periodo_letivo_id → matriz → parametro_id), carregado uma vez
     // por contexto e reaproveitado por toda a tela.
     await divisoesGarantirDaTurma(t);
-    const _divisaoAtual = divisaoDaTurma(t, tri);
+    const _divisaoAtual = divisaoDaTurmaPorOrdem(t, tri);
     const _triIni = _divisaoAtual?.dataIni || null;
     const _triFim = _divisaoAtual?.dataFim || null;
     // Fallback: se a turma ainda não tem período letivo vinculado, ou a
@@ -405,7 +405,16 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
   const turmaId = tdObj?.turma?.id;
   try {
     const tdObjDiv = ftResultados.find(r => r.td?.id === tdId || String(r.td?.id) === String(tdId));
-    const divisaoFechada = divisaoPorValor(ftTriAtivo) || tdObjDiv?.p?.divisao || null;
+    // A divisão vem da turma que está sendo fechada (o fechamento percorre várias
+    // turmas/escolas), nunca da turma aberta na tela.
+    await divisoesGarantirDaTurma(tdObjDiv?.turma);
+    const divisaoFechada = divisaoDaTurmaPorOrdem(tdObjDiv?.turma, ftTriAtivo) || tdObjDiv?.p?.divisao || null;
+    if (divisaoFechada && divisaoFormulaNaoSuportada(divisaoFechada)) {
+      btn.disabled = false;
+      btn.textContent = 'Fechar divisão';
+      mostrarErro(divisaoFormulaMensagem(divisaoFechada) + ' O fechamento foi bloqueado até a regra ser definida.');
+      return;
+    }
     const body = {
       turma_disciplina_id: tdId,
       turma_id: turmaId || null,
