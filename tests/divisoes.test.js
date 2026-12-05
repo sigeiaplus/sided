@@ -36,21 +36,18 @@ const turma = { id: 100, escola_id: 1, periodo_letivo_id: 2026 };
 (async () => {
   console.log('divisoes.js');
 
-  await teste('fórmula desconhecida gera aviso VISÍVEL (uma única vez) e é marcada como não suportada', async () => {
+  await teste('fórmula desconhecida OU ausente bloqueia o cálculo; soma e recuperação não bloqueiam', async () => {
     const t = novoContexto(apiMock);
     await t.run('divisoesGarantirDaTurma(' + JSON.stringify(turma) + ')');
-    await t.run('divisoesGarantirDaTurma(' + JSON.stringify(turma) + ')'); // 2ª carga não repete
-    assert.strictEqual(t.erros.length, 1, 'esperava 1 alerta visível, veio ' + t.erros.length);
-    assert.ok(/media ponderada/.test(t.erros[0]));
+    const st = i => t.run('divisaoFormulaStatus(divisoesTurmaAtiva()[' + i + ']).ok');
+    assert.strictEqual(st(0), true);   // 'soma'
+    assert.strictEqual(st(1), false);  // vazia: não configurada -> bloqueia
+    assert.strictEqual(st(2), false);  // 'media ponderada' -> não suportada
+    assert.strictEqual(st(3), true);   // recuperação não usa formula_calculo
     assert.strictEqual(t.run('divisaoFormulaNaoSuportada(divisoesTurmaAtiva()[2])'), true);
-  });
-  await teste('soma / vazio / recuperação com fórmula própria NÃO disparam alerta visível', async () => {
-    const t = novoContexto(apiMock);
-    await t.run('divisoesGarantirDaTurma(' + JSON.stringify(turma) + ')');
-    assert.strictEqual(t.run('divisaoFormulaNaoSuportada(divisoesTurmaAtiva()[0])'), false); // 'soma'
-    assert.strictEqual(t.run('divisaoFormulaNaoSuportada(divisoesTurmaAtiva()[1])'), false); // vazia
-    assert.strictEqual(t.run('divisaoFormulaNaoSuportada(divisoesTurmaAtiva()[3])'), false); // recuperação
-    assert.ok(t.avisos.some(a => /sem formula_calculo/.test(a)), 'fórmula vazia deve ser registrada no console');
+    assert.ok(/media ponderada/.test(t.run('divisaoFormulaMensagem(divisoesTurmaAtiva()[2])')));
+    assert.ok(t.avisos.some(a => /media ponderada/.test(a)), 'fórmula desconhecida deve ir ao console');
+    assert.ok(t.avisos.some(a => /ausente/.test(a)), 'fórmula ausente deve ir ao console');
   });
   await teste('colisão id×ordem: trimestre=3 resolve a divisão de ORDEM 3 (id 2), não a de id 3', async () => {
     const t = novoContexto(apiMock);

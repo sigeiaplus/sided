@@ -8,7 +8,9 @@ async function carregarRelatorio(tri) {
     _relatorioTotalAtivo = true;
     return carregarRelatorioTotal();
   }
-  tri = parseInt(tri) || 1;
+  // Sem divisão válida não se assume a primeira: o usuário escolhe.
+  tri = parseInt(tri);
+  if (Number.isNaN(tri)) { mostrarToast('Selecione uma divisão para continuar.'); return; }
   const token = ++_relatorioCargaToken;
   if (!await garantirContextoCompleto()) { mostrarToast('Selecione uma turma para continuar.'); return; }
   try {
@@ -720,7 +722,7 @@ async function abrirFichaAluno(alunoId) {
     const avRecup = porTri[tri].filter(a => a.tipo === 'recuperacao');
     const isFundI = isFundamentalI();
     
-    // Em Fundamental I, somaTri = soma por disciplina (máximo 30 cada)
+    // Em Fundamental I, somaTri = soma por disciplina (teto = valor da divisão)
     // Em outros: somaTri = soma de todas as avaliações
     let somaTri = 0;
     const notaConfTri = notasConfAluno.hasOwnProperty(tri) ? notasConfAluno[tri] : null;
@@ -734,7 +736,9 @@ async function abrirFichaAluno(alunoId) {
           const n = mapNotas[av.id];
           return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
         }, 0);
-        somaTri += Math.min(somaDisc, 30); // Máximo 30 por disciplina
+        // Teto por disciplina = valor da divisão no SIREDE (sem teto se não cadastrado)
+        const limDiscFicha = maxPorTri[tri];
+        somaTri += limDiscFicha == null ? somaDisc : Math.min(somaDisc, limDiscFicha);
       });
     } else {
       somaTri = avNorm.reduce((s, av) => {
@@ -760,7 +764,7 @@ async function abrirFichaAluno(alunoId) {
         const maxDisc = avalsDisc.reduce((s, av) => s + Number(av.pontos || 0), 0);
         return `<tr>
           <td style="padding:6px 0;color:var(--text);font-weight:600;">${d}</td>
-          <td style="text-align:right;font-weight:700;color:${somaDisc < (maxDisc * 0.6) ? '#C0392B' : 'var(--text)'};">${somaDisc.toFixed(1)}<span style="font-size:10px;font-weight:400;color:var(--text-muted);">/${maxDisc}</span></td>
+          <td style="text-align:right;font-weight:700;color:${(mediaPorTri[tri] != null && somaDisc < mediaPorTri[tri]) ? '#C0392B' : 'var(--text)'};">${somaDisc.toFixed(1)}<span style="font-size:10px;font-weight:400;color:var(--text-muted);">/${maxDisc}</span></td>
         </tr>`;
       }).join('');
     } else {
@@ -853,6 +857,7 @@ async function abrirFichaAluno(alunoId) {
           const rv = (n && n.recuperacao_paralela != null) ? Number(n.recuperacao_paralela) : 0;
           return s + nv + rv;
         }, 0);
+        // Nota da recuperação sem a paralela (a paralela entra depois, à parte).
         const somaRecupGraph = avRecup.reduce((s, av) => {
           const n = mapNotas[av.id];
           return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
@@ -884,9 +889,12 @@ async function abrirFichaAluno(alunoId) {
     const toX = (i) => padL + (i / passosX) * chartW;
     const toY = (v) => padT + chartH - (v / maxY) * chartH;
 
-    // Media mínima média ponderada simplificada (18/30 = 60%)
-    const mediaMinAno = maxY * 0.60;
-    const mediaY = toY(mediaMinAno);
+    // Linha de média mínima: só se TODAS as divisões tiverem média configurada
+    // e igual (uma única linha horizontal). Sem configuração, a linha não é
+    // desenhada — nenhum percentual é presumido.
+    const mediasCfg = pontos.map(p => p.media);
+    const mediaMinAno = (mediasCfg.length && mediasCfg.every(m => m != null && m === mediasCfg[0])) ? mediasCfg[0] : null;
+    const mediaY = mediaMinAno == null ? null : toY(mediaMinAno);
 
     // Polyline coords
     const coords = pontos.map((p, i) => `${toX(i)},${toY(p.soma)}`).join(' ');
@@ -895,9 +903,9 @@ async function abrirFichaAluno(alunoId) {
       <!-- Grid lines -->
       <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + chartH}" stroke="#E2E8F0" stroke-width="1"/>
       <line x1="${padL}" y1="${padT + chartH}" x2="${padL + chartW}" y2="${padT + chartH}" stroke="#E2E8F0" stroke-width="1"/>
-      <!-- Linha de média mínima (tracejada) -->
-      <line x1="${padL}" y1="${mediaY}" x2="${padL + chartW}" y2="${mediaY}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="5,4"/>
-      <text x="${padL - 4}" y="${mediaY + 4}" text-anchor="end" fill="#D97706" font-size="9" font-family="Sora,sans-serif">mín</text>
+      <!-- Linha de média mínima (tracejada) — somente se configurada -->
+      ${mediaY == null ? '' : `<line x1="${padL}" y1="${mediaY}" x2="${padL + chartW}" y2="${mediaY}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="5,4"/>
+      <text x="${padL - 4}" y="${mediaY + 4}" text-anchor="end" fill="#D97706" font-size="9" font-family="Sora,sans-serif">mín</text>`}
       <!-- Área abaixo da linha -->
       <polygon points="${padL},${padT + chartH} ${coords} ${padL + chartW},${padT + chartH}" fill="rgba(37,99,235,0.07)"/>
       <!-- Linha de evolução -->
@@ -1458,15 +1466,17 @@ function _notaParaCor(nota, max) {
   const pct = Math.min(1, Math.max(0, Number(nota) / Number(max)));
   // Vermelho (#EF4444) → Amarelo (#FBBF24) → Verde (#22C55E)
   let r, g, b;
-  if (pct >= 0.6) {
+  // Escala puramente VISUAL (ponto médio neutro 50%); não representa critério
+  // de aprovação, que vem do SIREDE.
+  if (pct >= 0.5) {
     // Amarelo → Verde  (t=0 amarelo, t=1 verde)
-    const t = (pct - 0.6) / 0.4;
+    const t = (pct - 0.5) / 0.5;
     r = Math.round(251 - (251 - 34)  * t);   // 251→34
     g = Math.round(191 + (197 - 191) * t);   // 191→197
     b = Math.round(36  + (94  - 36)  * t);   // 36→94
   } else {
     // Vermelho → Amarelo  (t=0 vermelho, t=1 amarelo)
-    const t = pct / 0.6;
+    const t = pct / 0.5;
     r = Math.round(239 + (251 - 239) * t);   // 239→251
     g = Math.round(68  + (191 - 68)  * t);   // 68→191
     b = Math.round(68  - (68  - 36)  * t);   // 68→36

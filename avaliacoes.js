@@ -7,6 +7,75 @@
 // ------------------------------------------------------------
 
 // ------------------------------------------------------------
+// REGRAS ÚNICAS DE CÁLCULO (compartilhadas por sincronização, telas e
+// relatórios). Nenhuma delas define regra pedagógica: apenas aplicam a
+// configuração da divisão (divisoes.js).
+// ------------------------------------------------------------
+
+// Contribuição de UMA nota lançada ao total da divisão (soma de componentes):
+//  • ausente            → não conta nada;
+//  • não realizado      → zera a nota; a recuperação paralela continua contando;
+//  • demais             → nota + recuperação paralela.
+// Mesma regra de relatorios.js e de sincronizarTotalTrimestre.
+function _notaContribuicao(n) {
+  if (!n || n.ausente) return 0;
+  let total = 0;
+  if (!n.nao_realizado && n.nota !== null && n.nota !== undefined) total += Number(n.nota);
+  if (n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) total += Number(n.recuperacao_paralela);
+  return total;
+}
+
+// Alunos elegíveis à recuperação: dependem da média mínima configurada. Sem
+// ela, nenhum corte é inventado: avisa o usuário e não lista ninguém
+// automaticamente (inclusão manual continua disponível).
+function _alunosElegiveisRecuperacao(divisao, somaTri) {
+  const limite = divisaoMediaMinima(divisao);
+  if (limite == null) {
+    divisoesAvisarUsuario('media-minima-' + (divisao?.id ?? 'sem-divisao'), divisaoMediaMinimaAusenteMsg(divisao));
+    return [];
+  }
+  return alunosTurma.filter(a => (somaTri[a.id] || 0) < limite);
+}
+
+// Grava notas_confirmadas sem duplicar. Com turma_disciplina_id usa o upsert
+// pela chave (aluno_id, trimestre, turma_disciplina_id). Em PostgreSQL NULL não
+// conflita com NULL, então registros SEM turma_disciplina_id são localizados
+// antes (mesma turma/aluno/divisão) e atualizados, em vez de inseridos de novo.
+async function _gravarNotasConfirmadas(registros) {
+  const lista = Array.isArray(registros) ? registros : [registros];
+  const comTd = lista.filter(r => r.turma_disciplina_id != null);
+  const semTd = lista.filter(r => r.turma_disciplina_id == null);
+  const resultados = [];
+  if (comTd.length) {
+    resultados.push(await api('notas_confirmadas?on_conflict=aluno_id,trimestre,turma_disciplina_id', {
+      method : 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+      body   : JSON.stringify(comTd)
+    }));
+  }
+  for (const reg of semTd) {
+    const ja = await api(
+      `notas_confirmadas?aluno_id=eq.${reg.aluno_id}&trimestre=eq.${reg.trimestre}&turma_id=eq.${reg.turma_id}&turma_disciplina_id=is.null&select=id&limit=1`
+    ) || [];
+    if (ja[0]?.id != null) {
+      resultados.push(await api(`notas_confirmadas?id=eq.${ja[0].id}`, { method: 'PATCH', body: JSON.stringify(reg) }));
+    } else {
+      resultados.push(await api('notas_confirmadas', { method: 'POST', body: JSON.stringify(reg) }));
+    }
+  }
+  return resultados;
+}
+
+// Erro de restrição do banco (ex.: avaliacoes_trimestre_check) em linguagem clara.
+// Nunca troca a divisão por outra para "passar" na restrição.
+function _erroRestricaoDivisao(e, divisao, tabela) {
+  const msg = String(e?.message || '');
+  if (!/check constraint|violates check|23514|_trimestre_check/i.test(msg)) return null;
+  const rotulo = divisao ? divisaoRotulo(divisao) : 'selecionada';
+  return `O banco não aceita lançamentos em "${tabela}" para a divisão "${rotulo}" (restrição de trimestre no banco). Nada foi gravado e a divisão não foi alterada. É necessário ajustar a restrição no banco/SIREDE.`;
+}
+
+// ------------------------------------------------------------
 // SINCRONIZAÇÃO DE totais_disciplina_trimestre
 // ------------------------------------------------------------
 // O SIDED+ é a fonte de verdade do total (calcula em tempo real
@@ -22,6 +91,27 @@
 // ------------------------------------------------------------
 async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) {
   if (!alunoId || !turmaDisciplinaId || trimestre == null) return;
+
+  // O total da divisão é a SOMA DE COMPONENTES configurada no SIREDE. Sem
+  // fórmula suportada não se grava total (nada de soma por padrão), e a
+  // divisão de recuperação não tem total de componentes: o resultado dela é o
+  // critério de recuperação aplicado sobre a nota base.
+  const divisaoSync = divisaoPorValor(trimestre);
+  if (!divisaoSync) {
+    divisoesAvisarUsuario('sync-sem-divisao-' + trimestre,
+      `Divisão ${trimestre} não encontrada na configuração do SIREDE: o total não foi atualizado.`);
+    return;
+  }
+  if (divisaoEhRecuperacao(divisaoSync)) {
+    console.log('[sincronizarTotalTrimestre] Divisão de recuperação não gera total de componentes.', { trimestre });
+    return;
+  }
+  const formulaSt = divisaoFormulaStatus(divisaoSync);
+  if (!formulaSt.ok) {
+    divisoesAvisarUsuario('sync-formula-' + divisaoSync.id,
+      `Divisão "${divisaoRotulo(divisaoSync)}": ${formulaSt.motivo}`);
+    return;
+  }
 
   try {
     // Busca disciplina_id direto de turma_disciplinas — não depende do shape
@@ -42,10 +132,13 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
       return;
     }
 
-    // Todas as avaliações desse turma_disciplina_id/trimestre
-    const avais = await api(
-      `avaliacoes?turma_disciplina_id=eq.${turmaDisciplinaId}&trimestre=eq.${trimestre}&select=id`
+    // Avaliações NORMAIS desse turma_disciplina_id/divisão. A avaliação de
+    // recuperação e a "nota final" consolidada não entram na soma de
+    // componentes: seguem o critério de recuperação / nota confirmada.
+    const avaisTodas = await api(
+      `avaliacoes?turma_disciplina_id=eq.${turmaDisciplinaId}&trimestre=eq.${trimestre}&select=id,nome,tipo`
     ) || [];
+    const avais = avaisTodas.filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
 
     let total = 0;
     if (avais.length) {
@@ -53,13 +146,7 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
       const todasNotas = await api(
         `notas?avaliacao_id=in.(${ids.join(',')})&aluno_id=eq.${alunoId}&select=nota,recuperacao_paralela,nao_realizado,ausente`
       ) || [];
-      todasNotas.forEach(n => {
-        if (n.ausente) return;
-        // "Não realizado" zera apenas a nota da avaliação em si; a recuperação paralela
-        // (ex. desconto/correção aplicada por fora) sempre conta, mesmo com a caixa marcada.
-        if (!n.nao_realizado && n.nota !== null && n.nota !== undefined) total += Number(n.nota);
-        if (n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) total += Number(n.recuperacao_paralela);
-      });
+      todasNotas.forEach(n => { total += _notaContribuicao(n); });
     }
 
     await api('totais_disciplina_trimestre?on_conflict=aluno_id,turma_disciplina_id,disciplina_id,trimestre', {
@@ -78,7 +165,10 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
     });
   } catch (e) {
     console.error('[sincronizarTotalTrimestre] Erro ao sincronizar total:', e);
-    // Não interrompe o fluxo de salvar nota por causa disso — só loga.
+    // Não interrompe o fluxo de salvar nota, mas o erro de restrição do banco
+    // é informado com clareza (a nota foi salva; o total não).
+    const claro = _erroRestricaoDivisao(e, divisaoSync, 'totais_disciplina_trimestre');
+    if (claro) divisoesAvisarUsuario('sync-restricao-' + divisaoSync.id, claro);
   }
 }
 
@@ -297,6 +387,12 @@ async function cnt_salvar() {
   if (!alunoId) { alertEl.textContent = 'Selecione um(a) aluno(a).'; alertEl.style.display = 'block'; return; }
   if (!turmaAtiva) { alertEl.textContent = 'Nenhuma turma ativa.'; alertEl.style.display = 'block'; return; }
 
+  // Divisão obrigatória e cadastrada; fechamento da divisão bloqueia a gravação.
+  const triNum = parseInt(tri);
+  const divisaoCnt = Number.isNaN(triNum) ? null : divisaoPorValor(triNum);
+  if (!divisaoCnt) { alertEl.textContent = 'Selecione uma divisão cadastrada no SIREDE.'; alertEl.style.display = 'block'; return; }
+  if (await verificarBloqueio(triNum)) return;
+
   const aluno = (alunosTurma || []).find(a => String(a.id) === String(alunoId));
   const tipo = document.getElementById('cnt-tipo')?.value || 'trimestral';
 
@@ -305,7 +401,7 @@ async function cnt_salvar() {
     turma_disciplina_id  : turmaDisciplinaAtiva?.id || null,
     aluno_id             : parseInt(alunoId),
     professor_id         : profData.id,
-    trimestre            : parseInt(tri),
+    trimestre            : triNum,
     nota_final           : nota,
     soma_original        : _cntSomaAtual,
     justificativa        : just,
@@ -314,19 +410,16 @@ async function cnt_salvar() {
 
   try {
     // `divisao_id` só entra quando a coluna existir (sem inventar schema).
-    const payloadFinal = await divisoesComDivisaoId('notas_confirmadas', payload, divisaoPorValor(tri));
-    const res = await api('notas_confirmadas?on_conflict=aluno_id,trimestre,turma_disciplina_id', {
-      method : 'POST',
-      headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
-      body   : JSON.stringify(payloadFinal)
-    });
+    const payloadFinal = await divisoesComDivisaoId('notas_confirmadas', payload, divisaoCnt);
+    const res = await _gravarNotasConfirmadas(payloadFinal);
     console.log('[CNT] Salvo:', res);
     const rotuloDiv = divisaoRotuloValor(tri);
     mostrarToast(`✓ Nota ${nota} confirmada para ${aluno?.nome_completo?.split(' ')[0] || 'aluno(a)'} em ${rotuloDiv || 'divisão ' + tri}.`);
     fecharModal('modal-confirmar-nota-tri');
   } catch (e) {
     console.error('[CNT] Erro completo:', e, JSON.stringify(payload));
-    alertEl.textContent = 'Erro: ' + (e?.message || JSON.stringify(e) || 'Tente novamente.');
+    alertEl.textContent = _erroRestricaoDivisao(e, divisaoCnt, 'notas_confirmadas')
+      || ('Erro: ' + (e?.message || JSON.stringify(e) || 'Tente novamente.'));
     alertEl.style.display = 'block';
   }
 }
@@ -335,6 +428,7 @@ async function cnt_remover() {
   const tri = document.getElementById('cnt-tri')?.value;
   const alunoId = document.getElementById('cnt-aluno')?.value;
   if (!alunoId || !turmaAtiva) return;
+  if (tri !== '' && tri != null && await verificarBloqueio(tri)) return;
   if (!confirm('Remover a nota confirmada? A soma calculada voltará a ser exibida.')) return;
 
   try {
@@ -815,6 +909,26 @@ async function salvarAvaliacao() {
     }
   }
 
+  // Divisão obrigatória e existente na configuração do SIREDE; nunca se
+  // converte divisão desconhecida/EII em outra.
+  const triSalvar = parseInt(document.getElementById('aval-tri').value);
+  const divisaoSalvar = Number.isNaN(triSalvar) ? null : divisaoPorValor(triSalvar);
+  if (!divisaoSalvar) {
+    alEl.textContent = 'Selecione uma divisão cadastrada no SIREDE.';
+    alEl.style.display = 'block';
+    btn.disabled = false;
+    return;
+  }
+  // Salvar/editar respeitam o fechamento da divisão (e a da origem, ao mover).
+  if (await verificarBloqueio(triSalvar)) { btn.disabled = false; return; }
+  if (editandoAvalId) {
+    const original = avaliacoesTurma.find(a => String(a.id) === String(editandoAvalId));
+    if (original && String(original.trimestre) !== String(triSalvar) && await verificarBloqueio(original.trimestre)) {
+      btn.disabled = false;
+      return;
+    }
+  }
+
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
   const tipoPersistir = (_isGrupoTipo(tipo) || tipo === 'confirmar_nota') ? 'normal' : tipo;
   // Para confirmar_nota: nome com prefixo especial, pontos mínimo válido
@@ -881,13 +995,17 @@ async function salvarAvaliacao() {
     if (typeof mostrarToastAvaliacao === 'function') mostrarToastAvaliacao();
     else if (typeof mostrarToast === 'function') mostrarToast('Avaliação salva com sucesso!');
   } catch(e) {
-    alEl.textContent = `Erro ao salvar. ${e?.message || ''}`.trim();
+    const claro = _erroRestricaoDivisao(e, divisaoSalvar, 'avaliacoes');
+    alEl.textContent = claro || `Erro ao salvar. ${e?.message || ''}`.trim();
     alEl.style.display = 'block';
   }
   btn.disabled = false;
 }
 
 async function excluirAvaliacao(id) {
+  // Excluir também respeita o fechamento da divisão da avaliação.
+  const avalExcluir = avaliacoesTurma.find(a => String(a.id) === String(id));
+  if (avalExcluir && await verificarBloqueio(avalExcluir.trimestre)) return;
   if (!confirm('Excluir esta avaliação?')) return;
   await api(`avaliacoes?id=eq.${id}`, { method: 'DELETE' });
   avaliacoesTurma = avaliacoesTurma.filter(a => a.id !== id);
@@ -946,20 +1064,15 @@ async function abrirNotas(avalId) {
   if (isFundamentalI() && avalDiscFiltro) {
     avaisNormais = avaisNormais.filter(a => a.disciplina === avalDiscFiltro);
   }
+  // somaTri = soma de componentes das avaliações NORMAIS (mesma regra do
+  // relatório e da sincronização). A recuperação NÃO entra aqui: ela é aplicada
+  // depois, pela regra única divisaoResultadoComRecuperacao().
   let somaTri = {};
-  const todosIdsParaSoma = [
-    ...avaisNormais.map(a => a.id),
-    ...avaisRecup.map(a => a.id)
-  ];
-  if (todosIdsParaSoma.length) {
-    const todasNotas = await api(`notas?avaliacao_id=in.(${todosIdsParaSoma.join(',')})&select=*`) || [];
+  const idsParaSoma = avaisNormais.map(a => a.id);
+  if (idsParaSoma.length) {
+    const todasNotas = await api(`notas?avaliacao_id=in.(${idsParaSoma.join(',')})&select=*`) || [];
     todasNotas.forEach(n => {
-      if (!n.nao_realizado && !n.ausente) {
-        if (n.nota !== null && n.nota !== undefined)
-          somaTri[n.aluno_id] = (somaTri[n.aluno_id] || 0) + Number(n.nota);
-        if (n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined)
-          somaTri[n.aluno_id] = (somaTri[n.aluno_id] || 0) + Number(n.recuperacao_paralela);
-      }
+      somaTri[n.aluno_id] = (somaTri[n.aluno_id] || 0) + _notaContribuicao(n);
     });
   }
 
@@ -977,14 +1090,13 @@ async function abrirNotas(avalId) {
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
   const mediaMin = divisaoMediaMinima(divisaoDaAval);
-  const limiteRecup = mediaMin;
   window._somaTri = somaTri;
   window._mapNotas = mapNotas;
 
   const isRecup = avaliacaoAtiva.tipo === 'recuperacao';
 
   const alunosVisiveis = isRecup
-    ? alunosTurma.filter(a => (somaTri[a.id] || 0) < limiteRecup)
+    ? _alunosElegiveisRecuperacao(divisaoDaAval, somaTri)
     : [...alunosTurma];
 
   renderNotasAlunos(alunosVisiveis, mapNotas, somaTri, mediaMin, isRecup, totalTri, maxTri, isConfirmar);
@@ -1092,11 +1204,14 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
     // 80 + rec 65 = 80). A recuperação paralela continua sendo um ajuste
     // somado. As duas notas seguem armazenadas separadamente em `notas`.
     // Resultado nunca fica abaixo de 0.
+    // Mesma composição do relatório: base (normais) x recuperação (nota +
+    // recuperação paralela da própria avaliação), pelo critério único.
     const notaFinal = Math.max(0, isRecup && !n.nao_realizado
-      ? divisaoConsideraMaiorNota(totalNormal, recNota) + recParalela
+      ? (divisaoResultadoComRecuperacao(totalNormal, recNota, recParalela) ?? totalNormal)
       : totalNormal);
 
-    const abaixo = notaFinal < mediaMin;
+    // Sem média mínima configurada não há sinalização de "abaixo".
+    const abaixo = mediaMin != null && notaFinal < mediaMin;
 
     // percentual atual (antes da recuperação)
     const pct = maxTri > 0 ? ((totalNormal / maxTri) * 100).toFixed(0) : '—';
@@ -1322,9 +1437,8 @@ async function abrirNotasAluno(alunoId) {
   const somaTri = window._somaTri || {};
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
-  const limiteRecup = divisaoMediaMinima(divisaoDaAval);
   _mnaAlunoLista = isRecup
-    ? alunosTurma.filter(a => (somaTri[a.id] || 0) < limiteRecup)
+    ? _alunosElegiveisRecuperacao(divisaoDaAval, somaTri)
     : [...alunosTurma];
 
   _mnaAlunoIdx = _mnaAlunoLista.findIndex(a => String(a.id) === String(alunoId));
@@ -1501,12 +1615,11 @@ function incluirAlunoRecuperacao() {
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri    = divisaoValor(divisaoDaAval);
   const mediaMin  = divisaoMediaMinima(divisaoDaAval);
-  const limiteRecup = mediaMin;
 
   // recalcular somaTri a partir dos dados já salvos na memória (não faz nova query)
   const somaTri = window._somaTri || {};
 
-  const alunosBase = alunosTurma.filter(a => (somaTri[a.id] || 0) < limiteRecup);
+  const alunosBase = _alunosElegiveisRecuperacao(divisaoDaAval, somaTri);
   renderNotasAlunos(alunosBase, mapNotasAtual, somaTri, mediaMin, true, 0, maxTri);
 }
 
@@ -1622,11 +1735,7 @@ async function salvarTodasNotas() {
         const comDivisao = divAval && await divisoesColunaExiste('notas_confirmadas')
           ? confirmadas.map(c => ({ ...c, divisao_id: divAval.id }))
           : confirmadas;
-        await api('notas_confirmadas?on_conflict=aluno_id,trimestre,turma_disciplina_id', {
-          method : 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
-          body   : JSON.stringify(comDivisao)
-        });
+        await _gravarNotasConfirmadas(comDivisao);
       }
 
       // Nota Final não altera a soma "base" do trimestre (ela é a soma_original
@@ -1704,15 +1813,16 @@ function atualizarTotal(alunoId) {
     const nrChecked  = document.getElementById(`nr-${alunoId}`)?.checked || false;
     const ausChecked = document.getElementById(`aus-${alunoId}`)?.checked || false;
     const notaRecup  = (nrChecked || ausChecked) ? 0 : nota;
-    // soma: total do trimestre + nota da recuperação + recuperação paralela
-    // valores negativos em nota/rec subtraem do total, mas o resultado exibido nunca fica abaixo de 0
-    const novaTotal = Math.max(0, somaTurma + notaRecup + rec);
-    const breakdown = (notaRecup > 0 || rec > 0) ? ` <span style="font-size:11px;color:#166534;">(${somaTurma.toFixed(1)} + ${(notaRecup+rec).toFixed(1)} rec.)</span>` : '';
+    // Mesmo critério do relatório e da tela de notas: a recuperação (nota +
+    // paralela) é aplicada pelo critério único sobre a soma das avaliações
+    // normais; nunca é somada. O resultado exibido nunca fica abaixo de 0.
+    const novaTotal = Math.max(0, divisaoResultadoComRecuperacao(somaTurma, notaRecup, rec) ?? somaTurma);
+    const breakdown = (notaRecup > 0 || rec > 0) ? ` <span style="font-size:11px;color:#166534;">(base ${somaTurma.toFixed(1)} · rec. ${(notaRecup+rec).toFixed(1)})</span>` : '';
     el.innerHTML = `Nota final: <strong>${novaTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${breakdown}`;
   } else {
-    const notaSalva = mapNotas[alunoId]?.nota;
-    const notaSalvaNum = (notaSalva !== null && notaSalva !== undefined) ? Number(notaSalva) : 0;
-    const totalSemAtual = somaTurma - notaSalvaNum;
+    // Remove da soma a contribuição já salva desta avaliação (nota + paralela,
+    // pela regra única) para não contá-la duas vezes ao editar.
+    const totalSemAtual = somaTurma - _notaContribuicao(mapNotas[alunoId]);
     // valores negativos em nota/rec subtraem do total, mas o resultado exibido nunca fica abaixo de 0
     const totalComNova = Math.max(0, totalSemAtual + nota + rec);
     el.innerHTML = `Notas do Aluno: <strong>${totalComNova.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>`;

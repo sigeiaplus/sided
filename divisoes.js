@@ -28,11 +28,22 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 // ── CONFIGURAÇÃO DO NÚCLEO ───────────────────────────────────────────────────
-// Toda regra pedagógica vem do banco. A única proporção que o SIREDE ainda não
-// expõe como parâmetro é o percentual mínimo de aprovação; ela fica isolada
-// AQUI (e só aqui) para não ser replicada nas telas. Quando o parâmetro existir
-// no SIREDE, basta trocar esta função — nenhuma tela precisa mudar.
-const DIVISOES_MEDIA_MINIMA_FATOR = 0.6;
+// Nenhuma regra pedagógica fica no código. Média mínima, critério de
+// recuperação e fórmula de cálculo vêm do SIREDE; quando a configuração não
+// existe, o SIDED+ informa o que falta (divisoesAvisarUsuario) em vez de
+// assumir um valor. Não há percentual de aprovação, pontuação ou fórmula padrão.
+
+// Aviso visível ao usuário, uma vez por chave por sessão. Complementa o
+// console: configuração pedagógica ausente não pode passar despercebida.
+const _divisoesAvisosUsuario = new Set();
+function divisoesAvisarUsuario(chave, mensagem) {
+  _divisoesAviso('usuario-' + chave, mensagem);
+  if (_divisoesAvisosUsuario.has(chave)) return;
+  _divisoesAvisosUsuario.add(chave);
+  try {
+    if (typeof mostrarErro === 'function') mostrarErro(mensagem);
+  } catch (_) { /* interface ainda não montada */ }
+}
 
 // ── ESTADO / CACHE ───────────────────────────────────────────────────────────
 // Caches legados (mesmo formato de antes, ainda lidos por aulas.js,
@@ -234,35 +245,32 @@ async function divisoesGarantirDaTurma(turma) {
 // ── VALIDAÇÃO DE CONFIGURAÇÃO ────────────────────────────────────────────────
 // Configuração obrigatória ausente é informada no console (uma vez por divisão)
 // em vez de ser substituída por um valor inventado. Nada é gravado no banco.
-const _DIVISOES_FORMULAS_CONHECIDAS = new Set(['soma', 'somatorio', 'somatório']);
+// Únicas fórmulas que o SIDED+ sabe executar. Qualquer outro valor (ou
+// ausência) é configuração não suportada e bloqueia o cálculo com erro claro.
+const _DIVISOES_FORMULAS_SUPORTADAS = new Set(['soma', 'somatorio', 'somatório']);
 
-function _divisoesFormulaNorm(d) {
-  return String(d?.formula || '').trim().toLowerCase();
+// Situação da fórmula da divisão. Divisão de recuperação não usa formula_calculo
+// (o resultado dela vem do critério de recuperação), portanto não é exigida.
+function divisaoFormulaStatus(div) {
+  if (!div) return { ok: false, motivo: 'divisão não identificada; não é possível determinar a fórmula de cálculo.' };
+  if (divisaoEhRecuperacao(div)) return { ok: true, formula: null };
+  const formula = String(div.formula || '').trim().toLowerCase();
+  if (!formula) {
+    return { ok: false, motivo: 'formula_calculo ausente em parametro_divisoes; o total não é calculado até a configuração no SIREDE.' };
+  }
+  if (!_DIVISOES_FORMULAS_SUPORTADAS.has(formula)) {
+    return { ok: false, motivo: `formula_calculo "${div.formula}" não é suportada pelo SIDED+; o total não é calculado até o SIREDE usar uma fórmula suportada.` };
+  }
+  return { ok: true, formula };
 }
 
-// Fórmula vazia = divisão sem fórmula cadastrada: a soma das avaliações é o
-// cálculo padrão do SIDED+ (informado no console, sem alarme para o professor).
-// Fórmula preenchida e diferente de soma = configuração que o SIDED+ NÃO sabe
-// calcular: nunca é tratada como soma em silêncio (aviso visível + bloqueio de
-// fechamento; veja divisaoFormulaNaoSuportada).
+// Atalhos sobre divisaoFormulaStatus (usados pelo fechamento).
 function divisaoFormulaNaoSuportada(div) {
-  const f = _divisoesFormulaNorm(div);
-  return !!f && !_DIVISOES_FORMULAS_CONHECIDAS.has(f) && !divisaoEhRecuperacao(div);
+  return !divisaoFormulaStatus(div).ok;
 }
-
 function divisaoFormulaMensagem(div) {
-  return `A divisão "${divisaoRotulo(div)}" usa a fórmula de cálculo "${div.formula}", que o SIDED+ ainda não calcula. ` +
-         `Os totais exibidos são apenas a soma das avaliações e podem não corresponder à regra da escola.`;
-}
-
-// Aviso que o professor enxerga (uma vez por divisão) + registro no console.
-function _divisoesAvisoVisivel(chave, mensagem) {
-  if (_divisoesAvisos.has(chave)) return;
-  _divisoesAviso(chave, mensagem);
-  try {
-    if (typeof mostrarErro === 'function') mostrarErro(mensagem);
-    else if (typeof mostrarToast === 'function') mostrarToast(mensagem);
-  } catch (_) { /* tela ainda não montada: o console já registrou */ }
+  const st = divisaoFormulaStatus(div);
+  return st.ok ? '' : `Divisão "${div ? divisaoRotulo(div) : '?'}": ${st.motivo}`;
 }
 
 function divisoesValidarConfiguracao(divisoes) {
@@ -276,11 +284,9 @@ function divisoesValidarConfiguracao(divisoes) {
       _divisoesAviso('sem-vigencia-div-' + d.id,
         `divisão "${rotulo}" sem data_inicio/data_fim em parametro_divisoes: ela não entra no calendário até o cadastro no SIREDE.`);
     }
-    if (divisaoFormulaNaoSuportada(d)) {
-      _divisoesAvisoVisivel('formula-div-' + d.id, divisaoFormulaMensagem(d));
-    } else if (!_divisoesFormulaNorm(d) && !divisaoEhRecuperacao(d)) {
-      _divisoesAviso('formula-vazia-div-' + d.id,
-        `divisão "${rotulo}" sem formula_calculo em parametro_divisoes: usando a soma das avaliações (padrão do SIDED+).`);
+    const fst = divisaoFormulaStatus(d);
+    if (!fst.ok) {
+      _divisoesAviso('formula-div-' + d.id, `divisão "${rotulo}": ${fst.motivo}`);
     }
   });
 }
@@ -306,7 +312,7 @@ function _divisoesAplicarCachesLegado(turma, lista) {
     _valoresDivisaoCache = {};
     lista.forEach(d => {
       if (d.ordem != null && d.valor != null) {
-        _valoresDivisaoCache[d.ordem] = { max: d.valor, mediaMin: d.valor * DIVISOES_MEDIA_MINIMA_FATOR };
+        _valoresDivisaoCache[d.ordem] = { max: d.valor, mediaMin: divisaoMediaMinima(d) };
       }
     });
   }
@@ -440,9 +446,22 @@ function divisaoValor(div) {
   return div?.valor ?? null;
 }
 
+// Média mínima vem exclusivamente da configuração da divisão (SIREDE). O
+// contrato atual lido por este módulo (parametro_divisoes + divisoes) não traz
+// esse campo; enquanto o SIREDE não o expuser, devolve null e as telas que
+// dependem dele informam a ausência. NÃO derivar de percentual do valor da
+// divisão. Quando o campo existir, basta preencher `div.mediaMinima` em
+// _divisoesNormalizar.
 function divisaoMediaMinima(div) {
-  const valor = divisaoValor(div);
-  return valor == null ? null : valor * DIVISOES_MEDIA_MINIMA_FATOR;
+  if (!div) return null;
+  const v = div.mediaMinima;
+  return (v == null || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
+}
+
+// Mensagem padrão quando uma tela precisa da média mínima e ela não existe.
+function divisaoMediaMinimaAusenteMsg(div) {
+  const rotulo = div ? divisaoRotulo(div) : 'esta divisão';
+  return `Média mínima não configurada para "${rotulo}". Cadastre o critério no SIREDE para habilitar a recuperação e a sinalização de notas abaixo da média.`;
 }
 
 // Recuperação vem da flag cadastrada (`divisoes.recuperacao_final`), nunca da
@@ -466,9 +485,10 @@ function valoresDaDivisao(tri) {
       `a divisão de ordem ${ordem} não tem valor_divisao cadastrado em parametro_divisoes.`);
   } else {
     _divisoesAviso('valores-nao-carregados',
-      'os valores das divisões ainda não foram carregados; usando 30/18 até a carga concluir.');
+      'os valores das divisões ainda não foram carregados; sem pontuação até a carga concluir.');
   }
-  return { max: 30, mediaMin: 18 };
+  // Sem configuração não há pontuação nem média: nenhum valor é inventado.
+  return { max: null, mediaMin: null };
 }
 
 // ── INVALIDAÇÃO ──────────────────────────────────────────────────────────────
@@ -495,9 +515,33 @@ function divisoesInvalidar(escolaId, periodoLetivoId) {
 // A coluna `trimestre` das tabelas históricas guarda a `ordem_divisao` (ou, em
 // bases novas, o próprio `divisao_id`). Estas funções resolvem qualquer um dos
 // dois sem presumir quantas divisões existem.
+// A coluna legada `trimestre` é gravada com a ORDEM da divisão. A ordem tem
+// prioridade; só se nenhuma divisão tiver essa ordem o valor é tratado como
+// divisao_id. Isso evita casar a divisão errada quando um id coincide com a
+// ordem de outra divisão.
 function divisaoPorValor(valor) {
   if (valor == null || valor === '') return null;
-  return divisaoDaTurmaPorOrdem(turmaAtivaRef(), valor);
+  const turma = turmaAtivaRef();
+  const lista = divisoesDaTurma(turma);
+  const chave = String(valor);
+  const porOrdem = lista.find(d => String(d.ordem) === chave);
+  const porId = lista.find(d => String(d.id) === chave);
+  if (porOrdem && porId && porOrdem !== porId) {
+    _divisoesAviso('valor-ambiguo-' + chave,
+      `o valor ${chave} é a ordem de "${divisaoRotulo(porOrdem)}" e o id de "${divisaoRotulo(porId)}"; usando a ordem (contrato da coluna trimestre).`);
+  }
+  return porOrdem || porId || null;
+}
+
+// Divisão de um registro (avaliação, nota confirmada, fechamento...): usa
+// `divisao_id` quando o registro o traz; senão a coluna legada `trimestre`.
+function divisaoDoRegistro(reg) {
+  if (!reg) return null;
+  if (reg.divisao_id != null && reg.divisao_id !== '') {
+    const d = divisaoPorId(reg.divisao_id);
+    if (d) return d;
+  }
+  return divisaoPorValor(reg.trimestre);
 }
 
 function turmaAtivaRef() {
@@ -638,6 +682,9 @@ async function divisoesComDivisaoId(tabela, body, divisao) {
 // ── REGRA DA RECUPERAÇÃO (aprovada) ──────────────────────────────────────────
 // A recuperação substitui o resultado anterior SOMENTE quando for maior. As
 // duas notas continuam armazenadas separadamente; nada é sobrescrito.
+// PONTO ÚNICO do critério "maior nota". ATENÇÃO: a semântica oficial de
+// divisoes.considerar_maior_nota AINDA NÃO foi confirmada; o comportamento
+// existente (maior entre base e recuperação) foi mantido, sem usar a flag.
 function divisaoConsideraMaiorNota(notaBase, notaRecuperacao) {
   const base = (notaBase == null || notaBase === '' || Number.isNaN(Number(notaBase))) ? null : Number(notaBase);
   const rec = (notaRecuperacao == null || notaRecuperacao === '' || Number.isNaN(Number(notaRecuperacao))) ? null : Number(notaRecuperacao);
