@@ -2,6 +2,12 @@
 let _relatorioCargaToken = 0;
 
 async function carregarRelatorio(tri) {
+  garantirOpcaoTotalRelatorio();
+  if (String(tri).toLowerCase() === 'total' ||
+      (Number.isNaN(Number(tri)) && document.getElementById('sel-rel-tri')?.value === 'total')) {
+    _relatorioTotalAtivo = true;
+    return carregarRelatorioTotal();
+  }
   tri = parseInt(tri) || 1;
   const token = ++_relatorioCargaToken;
   if (!await garantirContextoCompleto()) { mostrarToast('Selecione uma turma para continuar.'); return; }
@@ -150,6 +156,7 @@ function renderRelatorio(dados, avalTri) {
     document.getElementById('relatorio-body').innerHTML = '<tr><td colspan="20" style="text-align:center;padding:24px;color:var(--text-muted);">Nenhum aluno cadastrado</td></tr>';
     return;
   }
+  if (dados[0] && dados[0].modoTotal) { _renderRelatorioTotal(dados); return; }
   const isFundI = isFundamentalI();
   document.getElementById('relatorio-body').innerHTML = dados.map(r => `
     <tr style="cursor:pointer;${r.abaixo ? 'background:#FFF8F8;' : ''}" onclick="abrirFichaAluno('${r.aluno.id}')" title="Ver ficha do aluno">
@@ -181,10 +188,213 @@ function renderRelatorio(dados, avalTri) {
   }
 }
 
+// ── TOTAL: pontuação de todas as divisões + soma ─────────────────────────────
+// Garante a opção "TOTAL" no seletor de divisões do relatório (idempotente) e
+// intercepta a troca do filtro: ao escolher TOTAL, o handler original do select
+// (que converte o valor para número e cai na 1ª divisão) não é executado.
+let _relatorioTotalAtivo = false;
+function garantirOpcaoTotalRelatorio() {
+  const sel = document.getElementById('sel-rel-tri');
+  if (!sel) return;
+  const addOpcao = () => {
+    if (!Array.from(sel.options).some(o => String(o.value).toLowerCase() === 'total')) {
+      const opt = document.createElement('option');
+      opt.value = 'total';
+      opt.textContent = 'TOTAL';
+      sel.appendChild(opt);
+    }
+    if (_relatorioTotalAtivo && sel.value !== 'total') sel.value = 'total';
+  };
+  addOpcao();
+  if (sel.dataset.totalHook) return;
+  sel.dataset.totalHook = '1';
+  // Fase de captura no próprio select: roda antes do onchange inline
+  sel.addEventListener('change', function (ev) {
+    if (sel.value === 'total') {
+      ev.stopImmediatePropagation();
+      _relatorioTotalAtivo = true;
+      carregarRelatorioTotal();
+    } else {
+      _relatorioTotalAtivo = false;
+    }
+  }, true);
+  // Se outro código recriar as opções, repõe TOTAL e a seleção
+  new MutationObserver(addOpcao).observe(sel, { childList: true });
+}
+
+// Pontuação de um aluno em UMA divisão (mesma regra da ficha do aluno):
+// nota confirmada > cálculo; Fundamental I com teto por disciplina;
+// recuperação da divisão entra pela regra da maior nota.
+function _somaDivisaoAlunoTotal(div, alunoId, avalsDiv, notasMap, confMap, isFundI, valorDiv) {
+  const conf = confMap[alunoId] && confMap[alunoId].hasOwnProperty(div.ordem) ? confMap[alunoId][div.ordem] : null;
+  if (conf !== null) return { valor: conf, confirmada: true };
+  const avNorm = avalsDiv.filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+  const notaDe = av => notasMap[alunoId]?.[av.id];
+  if (isFundI) {
+    const discs = [...new Set(avNorm.map(a => a.disciplina).filter(Boolean))];
+    const soma = discs.reduce((acc, d) => {
+      const somaDisc = avNorm.filter(av => av.disciplina === d).reduce((s, av) => {
+        const n = notaDe(av);
+        return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
+      }, 0);
+      return acc + (valorDiv == null ? somaDisc : Math.min(somaDisc, valorDiv));
+    }, 0);
+    return { valor: soma, confirmada: false };
+  }
+  let somaBase = 0;
+  avNorm.forEach(av => {
+    const n = notaDe(av);
+    if (n && !n.nao_realizado && n.nota !== null) somaBase += Number(n.nota);
+    if (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) somaBase += Number(n.recuperacao_paralela);
+  });
+  const somaRecup = avalsDiv.filter(a => a.tipo === 'recuperacao').reduce((s, av) => {
+    const n = notaDe(av);
+    return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
+  }, 0);
+  return { valor: (divisaoConsideraMaiorNota(somaBase, somaRecup) ?? somaBase), confirmada: false };
+}
+
+async function carregarRelatorioTotal() {
+  const token = ++_relatorioCargaToken;
+  _relatorioTotalAtivo = true;
+  garantirOpcaoTotalRelatorio();
+  if (!await garantirContextoCompleto()) { mostrarToast('Selecione uma turma para continuar.'); return; }
+  try {
+    await garantirAlunosTurma();
+    if (token !== _relatorioCargaToken) return;
+    if (!avaliacoesTurma.length) await carregarAvaliacoes();
+    if (token !== _relatorioCargaToken) return;
+    if (!aulasTurma.length) await carregarAulas();
+    if (token !== _relatorioCargaToken) return;
+    document.getElementById('relatorio-total-alunos').textContent = `Total de alunos: ${alunosTurma.length}`;
+
+    // Divisões reais cadastradas no SIREDE (sem lista fixa); a recuperação final
+    // aparece como coluna, mas não soma no TOTAL (substitui só se for maior).
+    const divs = divisoesTurmaAtiva().filter(d => d.ordem != null);
+    const isFundI = isFundamentalI();
+    const ids = alunosTurma.map(a => a.id).join(',');
+
+    // Notas: uma consulta por divisão (evita truncar no limite de linhas do PostgREST)
+    const notasMap = {};
+    if (alunosTurma.length) {
+      const consultas = divs.map(d => {
+        const idsAv = avaliacoesTurma.filter(a => a.trimestre === d.ordem).map(a => a.id);
+        return idsAv.length ? api(`notas?avaliacao_id=in.(${idsAv.join(',')})&select=*`) : Promise.resolve([]);
+      });
+      const resultados = await Promise.all(consultas);
+      if (token !== _relatorioCargaToken) return;
+      resultados.forEach(lista => (lista || []).forEach(n => {
+        if (!notasMap[n.aluno_id]) notasMap[n.aluno_id] = {};
+        notasMap[n.aluno_id][n.avaliacao_id] = n;
+      }));
+    }
+
+    // Notas confirmadas de todas as divisões de uma vez
+    const confMap = {};
+    if (alunosTurma.length) {
+      try {
+        const _tdFilter = turmaDisciplinaAtiva?.id ? `&turma_disciplina_id=eq.${turmaDisciplinaAtiva.id}` : '';
+        const confRes = await api(`notas_confirmadas?aluno_id=in.(${ids})${_tdFilter}&select=aluno_id,trimestre,nota_final`) || [];
+        if (token !== _relatorioCargaToken) return;
+        confRes.forEach(c => {
+          if (!confMap[c.aluno_id]) confMap[c.aluno_id] = {};
+          confMap[c.aluno_id][c.trimestre] = Number(c.nota_final);
+        });
+      } catch (e) { console.warn('[Relatório TOTAL] Erro ao buscar notas confirmadas:', e); }
+    }
+
+    // Faltas (mesmo critério do relatório por divisão)
+    const faltasPorAluno = {};
+    if (alunosTurma.length) {
+      const _tdId = turmaDisciplinaAtiva?.id;
+      const profData2 = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
+      let aulasIds;
+      if (_tdId) {
+        const comTd = aulasTurma.filter(a => a.turma_disciplina_id === _tdId).map(a => a.id);
+        const semTd = aulasTurma.filter(a => !a.turma_disciplina_id && a.professor_id === profData2.id).map(a => a.id);
+        aulasIds = [...comTd, ...semTd];
+      } else {
+        aulasIds = aulasTurma.map(a => a.id);
+      }
+      const faltas = aulasIds.length
+        ? await api(`chamadas?aluno_id=in.(${ids})&aula_id=in.(${aulasIds.join(',')})&presente=eq.false&select=aluno_id,falta_abonada`) || []
+        : [];
+      if (token !== _relatorioCargaToken) return;
+      faltas.forEach(f => { if (!f.falta_abonada) faltasPorAluno[f.aluno_id] = (faltasPorAluno[f.aluno_id] || 0) + 1; });
+    }
+
+    // Colunas (metadados por divisão) e total esperado / média mínima somados
+    const colunas = divs.map(d => ({
+      div: d,
+      ordem: d.ordem,
+      valor: divisaoValor(d),
+      media: divisaoMediaMinima(d),
+      recuperacao: divisaoEhRecuperacao(d)
+    }));
+    const normais = colunas.filter(c => !c.recuperacao);
+    const totalEsperado = normais.reduce((s, c) => s + Number(c.valor || 0), 0);
+    const mediaTotal = normais.every(c => c.media != null) && normais.length
+      ? normais.reduce((s, c) => s + Number(c.media), 0) : null;
+
+    {
+      document.getElementById('relatorio-thead').innerHTML = `<th>Aluno</th>` +
+        colunas.map(c => `<th style="white-space:nowrap;">${divisaoRotuloCurto(c.div) || (c.ordem + 'ª')}<br><span style="font-weight:400;color:var(--text-muted);font-size:10px;">${c.valor ?? '—'}pts${c.recuperacao ? ' · rec.' : ''}</span></th>`).join('') +
+        `<th style="white-space:nowrap;color:#7C3AED;">TOTAL</th><th>Faltas</th>`;
+    }
+
+    relatorioCache = alunosTurma.map(a => {
+      const porDiv = colunas.map(c => {
+        const avalsDiv = avaliacoesTurma.filter(av => av.trimestre === c.ordem);
+        const r = _somaDivisaoAlunoTotal(c.div, a.id, avalsDiv, notasMap, confMap, isFundI, c.valor);
+        return { ordem: c.ordem, valor: c.valor, media: c.media, recuperacao: c.recuperacao, nota: r.valor, confirmada: r.confirmada, temDados: r.confirmada || avalsDiv.length > 0 };
+      });
+      // TOTAL = soma das divisões; recuperação final não soma, só substitui se maior
+      let total = porDiv.filter(d => !d.recuperacao).reduce((s, d) => s + Number(d.nota || 0), 0);
+      porDiv.filter(d => d.recuperacao && d.temDados).forEach(d => { total = divisaoConsideraMaiorNota(total, d.nota) ?? total; });
+      return {
+        modoTotal: true, aluno: a, divs: porDiv, total,
+        notaFechada: null, faltas: faltasPorAluno[a.id] || 0,
+        abaixo: mediaTotal != null ? total < mediaTotal : false,
+        media: mediaTotal, totalEsperado
+      };
+    });
+
+    renderRelatorio(relatorioCache, []);
+  } catch (e) {
+    if (token !== _relatorioCargaToken) return;
+    console.error('[Relatório TOTAL] Erro ao carregar:', e);
+    if (typeof mostrarErro === 'function') mostrarErro('Erro ao carregar o relatório. Tente novamente.');
+    else mostrarToast('Erro ao carregar o relatório. Tente novamente.');
+  }
+}
+
+function _renderRelatorioTotal(dados) {
+  document.getElementById('relatorio-body').innerHTML = dados.map(r => `
+    <tr style="cursor:pointer;${r.abaixo ? 'background:#FFF8F8;' : ''}" onclick="abrirFichaAluno('${r.aluno.id}')" title="Ver ficha do aluno">
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:26px;height:26px;border-radius:50%;background:${r.abaixo?'#FEE2E2':'var(--purple-light)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:${r.abaixo?'#C0392B':'var(--purple)'};flex-shrink:0;">${r.aluno.nome_completo.charAt(0)}</div>
+          <span style="font-weight:600;color:${r.abaixo?'#C0392B':'var(--text)'};">${r.aluno.nome_completo}${tagRemanejado(r.aluno)}</span>
+        </div>
+      </td>
+      ${r.divs.map(d => `<td style="font-weight:600;color:${d.temDados?'var(--text)':'var(--text-muted)'};">${d.temDados ? Number(d.nota).toFixed(1) : '—'}${d.confirmada ? '<div style="font-size:9px;color:#1D4ED8;font-weight:700;">✎</div>' : ''}</td>`).join('')}
+      <td style="font-weight:700;color:${r.abaixo?'#C0392B':'var(--success)'};">
+        ${r.total.toFixed(1)}<span style="font-weight:400;font-size:11px;color:var(--text-muted);"> / ${r.totalEsperado || '—'}</span>
+        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.media == null ? 'Pontuação da divisão não cadastrada' : (r.abaixo?'⚠ Abaixo da média ('+r.media+')':'✓ Acima da média')}</div>
+      </td>
+      <td style="color:${r.faltas>0?'#C0392B':'var(--text-muted)'};">${r.faltas}</td>
+    </tr>`).join('');
+
+  if (!_relatorioModoAplicado) {
+    _relatorioModoAplicado = true;
+    toggleRelatorioModo(window.matchMedia('(max-width: 768px)').matches ? 'grade' : 'lista');
+  }
+}
+
 function ordenarRelatorio(modo) {
   if (!relatorioCache.length) return;
   const tri = parseInt(document.getElementById('sel-rel-tri').value);
-  const avalTri = avaliacoesTurma.filter(a => a.trimestre === tri);
+  const avalTri = isNaN(tri) ? [] : avaliacoesTurma.filter(a => a.trimestre === tri);
   let sorted = [...relatorioCache];
   if (modo === 'alfa') sorted.sort((a,b) => a.aluno.nome_completo.localeCompare(b.aluno.nome_completo));
   else if (modo === 'nota') sorted.sort((a,b) => b.total - a.total);
@@ -206,6 +416,10 @@ async function abrirAlertasRisco(event) {
     if (!avaliacoesTurma.length) await carregarAvaliacoes();
     if (!aulasTurma.length) await carregarAulas();
 
+    if (String(document.getElementById('sel-rel-tri')?.value).toLowerCase() === 'total') {
+      mostrarToast('Selecione uma divisão para ver os alertas de risco.');
+      return;
+    }
     const tri = parseInt(document.getElementById('sel-rel-tri')?.value || '1') || 1;
 
     // Sempre recarregar para garantir dados do trimestre atual
@@ -1298,6 +1512,17 @@ renderRelatorio = function(dados, avalTri) {
     if (!dados[i]) return;
     const r = dados[i];
     const tds = Array.from(tr.querySelectorAll('td'));
+    if (r.modoTotal) {
+      // TOTAL: cada coluna de divisão usa o valor da própria divisão; o total usa a soma dos valores
+      tds.slice(1, 1 + r.divs.length).forEach((td, j) => {
+        const val = parseFloat(td.textContent);
+        if (!isNaN(val) && r.divs[j].valor != null) { td.dataset.nota = val; td.dataset.max = r.divs[j].valor; }
+      });
+      const tdTot = tds[1 + r.divs.length];
+      const vTot = tdTot ? parseFloat(tdTot.textContent) : NaN;
+      if (!isNaN(vTot) && r.totalEsperado) { tdTot.dataset.nota = vTot; tdTot.dataset.max = r.totalEsperado; }
+      return;
+    }
     if (isFundI) {
       // Fundamental I: colunas são disciplinas, max 30 cada
       tds.slice(1, tds.length - 1).forEach(td => {
