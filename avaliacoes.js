@@ -27,7 +27,7 @@ function _notaContribuicao(n) {
 
 // Média mínima da RECUPERAÇÃO. O SIREDE (divisaoMediaMinima) sempre vence.
 // PROVISÓRIO (autorizado em 08/12/2026): enquanto o SIREDE não expõe a média
-// mínima, a recuperação usa 60% do valor da divisão, com aviso na tela. Vale
+// mínima, a recuperação usa 60% do valor da divisão (sem aviso na tela). Vale
 // só para a recuperação; divisaoMediaMinima e os demais módulos não mudam.
 // REMOVER quando o campo existir (preencher `mediaMinima` em divisoes.js).
 const REC_MEDIA_MINIMA_PROVISORIA_FATOR = 0.6;
@@ -36,9 +36,7 @@ function _mediaMinimaRecuperacao(divisao) {
   if (configurada != null) return configurada;
   const valor = divisaoValor(divisao);
   if (valor == null) return null;
-  divisoesAvisarUsuario('media-provisoria-' + (divisao?.id ?? 'sem-divisao'),
-    'Média mínima não configurada no SIREDE: a recuperação está usando provisoriamente 60% do valor da divisão.');
-  return valor * REC_MEDIA_MINIMA_PROVISORIA_FATOR;
+  return valor * REC_MEDIA_MINIMA_PROVISORIA_FATOR; // sem aviso na tela (decisão do usuário)
 }
 
 // Alunos elegíveis à recuperação: dependem da média mínima (SIREDE ou a
@@ -747,8 +745,8 @@ function renderAvaliacoes(lista, contPorAval, totalAlunos) {
         return `
         <div class="aval-card ${tipoExibicao === 'soma' ? 'grupo-card-soma' : ''} ${tipoExibicao === 'media' ? 'grupo-card-media' : ''}" style="cursor:${isGrupo ? 'default' : 'pointer'};${_isNotaFinal(a) ? 'border-color:#C4B5FD;background:#FAF5FF;' : ''}" ${isGrupo ? '' : `onclick="abrirNotas('${a.id}')"`}>
           ${!isGrupo && status !== 'vazia' ? `<span class="aval-status-badge-inline" style="position:absolute;top:14px;right:14px;background:${statusBg};color:${statusClr};font-size:11px;font-weight:600;padding:4px 12px;border-radius:20px;">${statusTxt}</span>` : ''}
-          <div class="aval-card-header" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding-right:${isGrupo ? '0' : '130px'}">
-            <span style="font-size:14px;font-weight:700;color:var(--purple);text-decoration:underline;">${_nomeExibicaoAval(a)}</span>
+          <div class="aval-card-header" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-bottom:6px;padding-right:${isGrupo ? '0' : '130px'}">
+            <span style="font-size:14px;font-weight:700;color:var(--purple);text-decoration:underline;min-width:0;overflow-wrap:anywhere;">${_nomeExibicaoAval(a)}</span>
             ${a.disciplina ? `<span style="font-size:10px;font-weight:700;background:var(--purple-light);color:var(--purple);padding:2px 8px;border-radius:20px;">${a.disciplina}</span>` : ''}
             <button onclick="event.stopPropagation();editarAvaliacao('${a.id}')" style="background:none;border:none;cursor:pointer;color:var(--purple);padding:2px;display:flex;align-items:center;" title="${isGrupo ? 'Editar grupo' : 'Editar'}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -764,7 +762,7 @@ function renderAvaliacoes(lista, contPorAval, totalAlunos) {
             Divisão: <strong>${divisaoRotuloValor(a.trimestre) || '—'}</strong>
             ${a.data ? `<br>Data: <strong>${_formatarDataAval(a.data)}</strong>` : ''}
           </div>
-          ${a.observacoes ? `<div style="font-size:12px;color:var(--text-muted);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);">${a.observacoes}</div>` : ''}
+          ${a.observacoes ? `<div style="font-size:12px;color:var(--text-muted);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);white-space:pre-line;overflow-wrap:anywhere;">${a.observacoes}</div>` : ''}
           ${isGrupo ? `
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button class="btn-entrar-grupo" onclick="event.stopPropagation();entrarNoGrupo('${a.id}')">→ Entrar</button>
