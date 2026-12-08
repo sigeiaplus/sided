@@ -935,10 +935,17 @@ function _recAcrescentarMotivo(atual, registro) {
   return base ? `${base}\n${registro}` : registro;
 }
 
+// Removido DESTA recuperação: marca ligada E registro de remoção no histórico.
+// Exigir os dois impede que valores antigos/padrão de `excluido_rec` (coluna que
+// pode já existir no banco) escondam alunos que nunca foram removidos por aqui.
+function _recExcluido(n) {
+  return !!n && n.excluido_rec === true && /^\[[^\]\n]*\] Remoção:/m.test(String(n.motivos || ''));
+}
+
 // Incluído manualmente (e não removido depois): há registro de inclusão e a
 // marca de exclusão não está ligada.
 function _recTemInclusaoManual(n) {
-  return !!n && n.excluido_rec !== true && /^\[[^\]\n]*\] Inclusão:/m.test(String(n.motivos || ''));
+  return !!n && !_recExcluido(n) && /^\[[^\]\n]*\] Inclusão:/m.test(String(n.motivos || ''));
 }
 
 // Quem aparece na lista da recuperação: abaixo da média mínima OU incluído
@@ -946,7 +953,7 @@ function _recTemInclusaoManual(n) {
 function _recListaVisivel(alunos, somaTri, mapNotas, limite, extras) {
   return alunos.filter(a => {
     const n = mapNotas[a.id] || {};
-    if (n.excluido_rec === true) return false;
+    if (_recExcluido(n)) return false;
     return (somaTri[a.id] || 0) < limite || _recTemInclusaoManual(n) || !!(extras && extras.has(a.id));
   });
 }
@@ -1203,18 +1210,25 @@ function atualizarTotalGrupoAluno(alunoId) {
 const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri, maxTri, isConfirmar = false) => {
   // adicionar extras manualmente incluídos
   alunosRecuperacaoExtra.forEach(id => {
-    if (mapNotas[id]?.excluido_rec === true) return;
+    if (_recExcluido(mapNotas[id])) return;
     if (!lista.find(a => a.id === id)) {
       const aluno = alunosTurma.find(a => a.id === id);
       if (aluno) lista.push(aluno);
     }
   });
 
-  if (!lista.length) {
+  if (!lista.length && !isRecup) {
     document.getElementById('notas-list').innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:14px;">Nenhum aluno encontrado para esta turma.</div>';
     return;
   }
-  document.getElementById('notas-list').innerHTML = lista.map(a => {
+  // Recuperação sem ninguém na lista (todos acima da média mínima ou removidos):
+  // mostra o motivo real e mantém o bloco "Incluir aluno" abaixo.
+  const vazioRecup = (!lista.length && isRecup)
+    ? `<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:14px;">${alunosTurma.length
+        ? `Nenhum aluno na recuperação: ninguém está abaixo da média mínima (${Number(mediaMin).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} pts) ou todos foram removidos. Use "Incluir aluno" abaixo para adicionar manualmente.`
+        : 'Nenhum aluno encontrado para esta turma.'}</div>`
+    : '';
+  document.getElementById('notas-list').innerHTML = vazioRecup + lista.map(a => {
     const n = mapNotas[a.id] || {};
     const totalNormal = somaTri[a.id] || 0;
     const recNota     = (n.nota !== null && n.nota !== undefined) ? Number(n.nota) : 0;
@@ -1313,7 +1327,7 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="sel-incluir-aluno" style="flex:1;padding:9px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:13px;color:var(--text);outline:none;">
               <option value="">Selecione um aluno...</option>
-              ${alunosNaoListados.map(a => `<option value="${a.id}">${_recEsc(a.nome_completo)}${mapNotas[a.id]?.excluido_rec === true ? ' (excluído da recuperação)' : ''}</option>`).join('')}
+              ${alunosNaoListados.map(a => `<option value="${a.id}">${_recEsc(a.nome_completo)}${_recExcluido(mapNotas[a.id]) ? ' (excluído da recuperação)' : ''}</option>`).join('')}
             </select>
             <button onclick="incluirAlunoRecuperacao()" style="padding:9px 18px;border-radius:8px;border:none;background:var(--purple);color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">
               Incluir aluno
@@ -1627,7 +1641,7 @@ async function incluirAlunoRecuperacao() {
   const colunasOk = await _recColunasOk();
 
   if (colunasOk) {
-    const reinclusao = window._mapNotas?.[id]?.excluido_rec === true;
+    const reinclusao = _recExcluido(window._mapNotas?.[id]);
     const motivo = await _recPedirMotivo({
       titulo: reinclusao ? 'Reincluir na recuperação' : 'Incluir na recuperação',
       mensagem: `${aluno?.nome_completo || 'Aluno'}${reinclusao ? ' — a nota anteriormente registrada será recuperada.' : ''}`,
