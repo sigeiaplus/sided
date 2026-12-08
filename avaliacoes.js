@@ -25,11 +25,28 @@ function _notaContribuicao(n) {
   return total;
 }
 
-// Alunos elegíveis à recuperação: dependem da média mínima configurada. Sem
-// ela, nenhum corte é inventado: avisa o usuário e não lista ninguém
-// automaticamente (inclusão manual continua disponível).
+// Média mínima da RECUPERAÇÃO. O SIREDE (divisaoMediaMinima) sempre vence.
+// PROVISÓRIO (autorizado em 08/12/2026): enquanto o SIREDE não expõe a média
+// mínima, a recuperação usa 60% do valor da divisão, com aviso na tela. Vale
+// só para a recuperação; divisaoMediaMinima e os demais módulos não mudam.
+// REMOVER quando o campo existir (preencher `mediaMinima` em divisoes.js).
+const REC_MEDIA_MINIMA_PROVISORIA_FATOR = 0.6;
+function _mediaMinimaRecuperacao(divisao) {
+  const configurada = divisaoMediaMinima(divisao);
+  if (configurada != null) return configurada;
+  const valor = divisaoValor(divisao);
+  if (valor == null) return null;
+  divisoesAvisarUsuario('media-provisoria-' + (divisao?.id ?? 'sem-divisao'),
+    'Média mínima não configurada no SIREDE: a recuperação está usando provisoriamente 60% do valor da divisão.');
+  return valor * REC_MEDIA_MINIMA_PROVISORIA_FATOR;
+}
+
+// Alunos elegíveis à recuperação: dependem da média mínima (SIREDE ou a
+// provisória acima). Sem nenhuma das duas, nenhum corte é inventado: avisa o
+// usuário e não lista ninguém automaticamente (inclusão manual continua
+// disponível).
 function _alunosElegiveisRecuperacao(divisao, somaTri) {
-  const limite = divisaoMediaMinima(divisao);
+  const limite = _mediaMinimaRecuperacao(divisao);
   if (limite == null) {
     divisoesAvisarUsuario('media-minima-' + (divisao?.id ?? 'sem-divisao'), divisaoMediaMinimaAusenteMsg(divisao));
     return [];
@@ -1100,7 +1117,7 @@ function _recCapturarTela() {
 function _recRerender(mapa) {
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
-  const mediaMin = divisaoMediaMinima(divisaoDaAval);
+  const mediaMin = _mediaMinimaRecuperacao(divisaoDaAval);
   const somaTri = window._somaTri || {};
   const lista = _recListaVisivel(alunosTurma, mapa, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), alunosRecuperacaoExtra);
   renderNotasAlunos(lista, mapa, somaTri, mediaMin, true, 0, maxTri);
@@ -1230,11 +1247,10 @@ async function abrirNotas(avalId) {
   // Pontuação e média mínima da divisão (parametro_divisoes), sem 30/18 fixos.
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
-  const mediaMin = divisaoMediaMinima(divisaoDaAval);
+  const isRecup = avaliacaoAtiva.tipo === 'recuperacao';
+  const mediaMin = isRecup ? _mediaMinimaRecuperacao(divisaoDaAval) : divisaoMediaMinima(divisaoDaAval);
   window._somaTri = somaTri;
   window._mapNotas = mapNotas;
-
-  const isRecup = avaliacaoAtiva.tipo === 'recuperacao';
 
   const alunosVisiveis = isRecup
     ? _recListaVisivel(alunosTurma, mapNotas, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), null)
@@ -1594,7 +1610,7 @@ async function abrirNotasAluno(alunoId) {
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
   _mnaAlunoLista = isRecup
-    ? _alunosElegiveisRecuperacao(divisaoDaAval, somaTri)
+    ? _recListaVisivel(alunosTurma, window._mapNotas || {}, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), alunosRecuperacaoExtra)
     : [...alunosTurma];
 
   _mnaAlunoIdx = _mnaAlunoLista.findIndex(a => String(a.id) === String(alunoId));
