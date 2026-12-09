@@ -25,6 +25,37 @@ function _notaContribuicao(n) {
   return total;
 }
 
+// ── RECUPERAÇÃO NO RESULTADO DO ALUNO (regra única) ─────────────────────────
+// Reúne as linhas de `notas` das avaliações de RECUPERAÇÃO de um aluno e aplica
+// a regra já aprovada (divisaoResultadoComRecuperacao): a nota da recuperação
+// substitui o resultado base só quando for maior, e a recuperação paralela da
+// própria recuperação é um ajuste somado depois. Nada é gravado aqui: as notas
+// continuam armazenadas separadamente em `notas`, então não há soma em dobro.
+//  • linha removida DESTA recuperação (_recExcluido) → não entra;
+//  • "não realizado" / "ausente" na recuperação      → a recuperação não vale;
+//  • linha sem nota e sem paralela                    → não altera o resultado.
+function _recResumoAluno(linhas) {
+  let nota = 0, paralela = 0, aplicada = false;
+  (linhas || []).forEach(n => {
+    if (!n || _recExcluido(n) || n.nao_realizado || n.ausente) return;
+    const temNota = n.nota !== null && n.nota !== undefined && n.nota !== '' && !Number.isNaN(Number(n.nota));
+    const temPar  = n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined && n.recuperacao_paralela !== '' && !Number.isNaN(Number(n.recuperacao_paralela));
+    if (!temNota && !temPar) return;
+    if (temNota) nota += Number(n.nota);
+    if (temPar) paralela += Number(n.recuperacao_paralela);
+    aplicada = true;
+  });
+  return { aplicada, nota, paralela };
+}
+
+// Resultado final = base (avaliações normais) com a recuperação aplicada.
+// Sem recuperação válida devolve a base, exatamente como antes.
+function _resultadoComRecuperacao(base, linhasRecuperacao) {
+  const r = _recResumoAluno(linhasRecuperacao);
+  if (!r.aplicada) return base;
+  return divisaoResultadoComRecuperacao(base, r.nota, r.paralela) ?? base;
+}
+
 // Média mínima da RECUPERAÇÃO. O SIREDE (divisaoMediaMinima) sempre vence.
 // PROVISÓRIO (autorizado em 08/12/2026): enquanto o SIREDE não expõe a média
 // mínima, a recuperação usa 60% do valor da divisão (sem aviso na tela). Vale
@@ -154,6 +185,7 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
       `avaliacoes?turma_disciplina_id=eq.${turmaDisciplinaId}&trimestre=eq.${trimestre}&select=id,nome,tipo`
     ) || [];
     const avais = avaisTodas.filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+    const avaisRec = avaisTodas.filter(a => a.tipo === 'recuperacao');
 
     let total = 0;
     if (avais.length) {
@@ -162,6 +194,15 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
         `notas?avaliacao_id=in.(${ids.join(',')})&aluno_id=eq.${alunoId}&select=nota,recuperacao_paralela,nao_realizado,ausente`
       ) || [];
       todasNotas.forEach(n => { total += _notaContribuicao(n); });
+    }
+    // Recuperação da divisão aplicada pela regra única (maior nota + paralela).
+    // Lê só as notas já gravadas; não altera nenhuma nota nem o histórico.
+    if (avaisRec.length) {
+      const idsRec = avaisRec.map(a => a.id);
+      const notasRec = await api(
+        `notas?avaliacao_id=in.(${idsRec.join(',')})&aluno_id=eq.${alunoId}&select=*`
+      ) || [];
+      total = _resultadoComRecuperacao(total, notasRec);
     }
 
     await api('totais_disciplina_trimestre?on_conflict=aluno_id,turma_disciplina_id,disciplina_id,trimestre', {
@@ -252,6 +293,25 @@ function selecionarDiscAval(disc) {
   Promise.resolve(carregarAvaliacoes()).finally(() => { if (typeof hideLoading === 'function') hideLoading(); });
 }
 // Estado global carregado via state.js
+
+// Soma do aluno na divisão para a Nota Final: avaliações normais (nota +
+// paralela, regra única) com a recuperação aplicada pela regra única.
+async function _cntCalcularSoma(tri, alunoId) {
+  const triNum = parseInt(tri);
+  const daDivisao = avaliacoesTurma.filter(a => a.trimestre === triNum);
+  const avNorm = daDivisao.filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+  const avRec  = daDivisao.filter(a => a.tipo === 'recuperacao');
+  let soma = 0;
+  if (avNorm.length) {
+    const notas = await api(`notas?avaliacao_id=in.(${avNorm.map(a => a.id).join(',')})&aluno_id=eq.${alunoId}&select=*`) || [];
+    notas.forEach(n => { soma += _notaContribuicao(n); });
+  }
+  if (avRec.length) {
+    const notasRec = await api(`notas?avaliacao_id=in.(${avRec.map(a => a.id).join(',')})&aluno_id=eq.${alunoId}&select=*`) || [];
+    soma = _resultadoComRecuperacao(soma, notasRec);
+  }
+  return soma;
+}
 
 let _cntSomaAtual = 0;
 
@@ -1250,6 +1310,19 @@ async function abrirNotas(avalId) {
   window._somaTri = somaTri;
   window._mapNotas = mapNotas;
 
+  // Notas das OUTRAS avaliações de recuperação da divisão (a ativa, se for
+  // recuperação, vem de mapNotas). Só leitura: serve para o resultado do aluno.
+  let recOutras = {};
+  if (!isConfirmar) {
+    let avRecOutras = avaisRecup.filter(a => String(a.id) !== String(avaliacaoAtiva.id));
+    if (isFundamentalI() && avalDiscFiltro) avRecOutras = avRecOutras.filter(a => a.disciplina === avalDiscFiltro);
+    if (avRecOutras.length) {
+      const notasRec = await api(`notas?avaliacao_id=in.(${avRecOutras.map(a => a.id).join(',')})&select=*`) || [];
+      notasRec.forEach(n => { (recOutras[n.aluno_id] = recOutras[n.aluno_id] || []).push(n); });
+    }
+  }
+  window._recOutras = recOutras;
+
   const alunosVisiveis = isRecup
     ? _recListaVisivel(alunosTurma, mapNotas, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), null)
     : [...alunosTurma];
@@ -1369,9 +1442,9 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
     // Resultado nunca fica abaixo de 0.
     // Mesma composição do relatório: base (normais) x recuperação (nota +
     // recuperação paralela da própria avaliação), pelo critério único.
-    const notaFinal = Math.max(0, isRecup && !n.nao_realizado
-      ? (divisaoResultadoComRecuperacao(totalNormal, recNota, recParalela) ?? totalNormal)
-      : totalNormal);
+    // Recuperação própria (se esta tela for de recuperação) + as demais da divisão.
+    const linhasRec = [...(isRecup ? [n] : []), ...((window._recOutras || {})[a.id] || [])];
+    const notaFinal = Math.max(0, isConfirmar ? totalNormal : _resultadoComRecuperacao(totalNormal, linhasRec));
 
     // Sem média mínima configurada não há sinalização de "abaixo".
     const abaixo = mediaMin != null && notaFinal < mediaMin;
@@ -1434,7 +1507,7 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
                 : `Nota somada: <strong>${(somaTri[a.id]||0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> — <span style="font-size:11px;color:var(--text-muted);">sem nota final definida</span>`)
             : isRecup
               ? `Nota final: <strong>${notaFinal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${(recNota > 0 || recParalela > 0) ? ` <span style="font-size:11px;color:#166534;">(${totalNormal.toFixed(1)} + ${(recNota+recParalela).toFixed(1)} rec.)</span>` : ''}`
-              : `Notas do Aluno: <strong>${totalNormal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>`}
+              : `Notas do Aluno: <strong>${notaFinal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${notaFinal !== totalNormal ? ` <span style="font-size:11px;color:#166534;">(base ${totalNormal.toFixed(1)} + recuperação)</span>` : ''}`}
         </div>
       </div>
       ${isRecup && !isConfirmar ? `
@@ -2018,7 +2091,13 @@ function atualizarTotal(alunoId) {
     // Mesmo critério do relatório e da tela de notas: a recuperação (nota +
     // paralela) é aplicada pelo critério único sobre a soma das avaliações
     // normais; nunca é somada. O resultado exibido nunca fica abaixo de 0.
-    const novaTotal = Math.max(0, divisaoResultadoComRecuperacao(somaTurma, notaRecup, rec) ?? somaTurma);
+    const propria = {
+      ...(mapNotas[alunoId] || {}),
+      nota: document.getElementById(`nota-${alunoId}`)?.value !== '' ? nota : null,
+      recuperacao_paralela: document.getElementById(`rec-${alunoId}`)?.value !== '' ? rec : null,
+      nao_realizado: nrChecked || ausChecked, ausente: false
+    };
+    const novaTotal = Math.max(0, _resultadoComRecuperacao(somaTurma, [propria, ...((window._recOutras || {})[alunoId] || [])]));
     const breakdown = (notaRecup > 0 || rec > 0) ? ` <span style="font-size:11px;color:#166534;">(base ${somaTurma.toFixed(1)} · rec. ${(notaRecup+rec).toFixed(1)})</span>` : '';
     el.innerHTML = `Nota final: <strong>${novaTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>${breakdown}`;
   } else {
@@ -2026,7 +2105,8 @@ function atualizarTotal(alunoId) {
     // pela regra única) para não contá-la duas vezes ao editar.
     const totalSemAtual = somaTurma - _notaContribuicao(mapNotas[alunoId]);
     // valores negativos em nota/rec subtraem do total, mas o resultado exibido nunca fica abaixo de 0
-    const totalComNova = Math.max(0, totalSemAtual + nota + rec);
+    // Mesma composição da tela: base com as notas digitadas + recuperação da divisão.
+    const totalComNova = Math.max(0, _resultadoComRecuperacao(totalSemAtual + nota + rec, (window._recOutras || {})[alunoId] || []));
     el.innerHTML = `Notas do Aluno: <strong>${totalComNova.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>`;
   }
 }
