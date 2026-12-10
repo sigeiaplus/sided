@@ -487,8 +487,8 @@
 
     /* Input pill — igual ao da screenshot: cinza, muito arredondado */
     .nota-input-pill {
-      width: 68px;
-      padding: 6px 14px;
+      width: 92px;
+      padding: 6px 10px;
       background: #E8E4EE;
       border: none;
       border-radius: 999px;
@@ -500,6 +500,9 @@
       outline: none;
       transition: background 0.15s, box-shadow 0.15s;
     }
+    .nota-input-pill::-webkit-outer-spin-button,
+    .nota-input-pill::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .nota-input-pill[type=number] { -moz-appearance: textfield; appearance: textfield; }
     .nota-input-pill:focus {
       background: #fff;
       box-shadow: 0 0 0 2px var(--purple);
@@ -731,7 +734,7 @@
       .nota-row-inputs { flex-direction: column; align-items: stretch; gap: 10px; }
       .nota-inline-group { justify-content: space-between; width: 100%; }
       .nota-inline-label { font-size: 12px; }
-      .nota-input-pill { width: 84px; }
+      .nota-input-pill { width: 104px; }
       .nota-row-footer { flex-wrap: wrap; gap: 8px; }
       .nao-realizado-wrap { flex-wrap: wrap; }
 
@@ -849,7 +852,7 @@
     /* Telas muito pequenas */
     @media (max-width: 360px) {
       .nota-row-inputs { flex-direction: column; gap: 8px; }
-      .nota-input-pill { width: 76px; }
+      .nota-input-pill { width: 96px; }
       .icone-circulo { width: 40px; height: 40px; }
       .icone-acao span { font-size: 11px; }
     }
