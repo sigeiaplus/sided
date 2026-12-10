@@ -491,6 +491,7 @@ async function cnt_salvar() {
     const rotuloDiv = divisaoRotuloValor(tri);
     mostrarToast(`✓ Nota ${nota} confirmada para ${aluno?.nome_completo?.split(' ')[0] || 'aluno(a)'} em ${rotuloDiv || 'divisão ' + tri}.`);
     fecharModal('modal-confirmar-nota-tri');
+    _atualizarTelasAposNotaFinal();
   } catch (e) {
     console.error('[CNT] Erro completo:', e, JSON.stringify(payload));
     alertEl.textContent = _erroRestricaoDivisao(e, divisaoCnt, 'notas_confirmadas')
@@ -508,16 +509,38 @@ async function cnt_remover() {
 
   try {
     const _tdFilterRem = turmaDisciplinaAtiva?.id ? `&turma_disciplina_id=eq.${turmaDisciplinaAtiva.id}` : '';
-    await api(
+    const apagadas = await api(
       `notas_confirmadas?aluno_id=eq.${alunoId}&trimestre=eq.${tri}${_tdFilterRem}`,
       { method: 'DELETE' }
     );
+    // O Supabase devolve as linhas apagadas. Lista vazia = nada foi removido
+    // (filtro não achou ou o banco não permitiu apagar): não dizer que removeu.
+    if (Array.isArray(apagadas) && apagadas.length === 0) {
+      mostrarToast('Nada foi removido: o banco não apagou a nota confirmada.');
+      return;
+    }
     mostrarToast('Nota confirmada removida.');
     fecharModal('modal-confirmar-nota-tri');
+    _atualizarTelasAposNotaFinal();
   } catch (e) {
     mostrarToast('Erro ao remover. Tente novamente.');
     console.error('[CNT] Erro ao remover:', e);
   }
+}
+
+// Depois de salvar/remover a nota final: limpa o cache da turma e recarrega o
+// relatório e a tela de notas que estiverem abertos, para não mostrar valor velho.
+function _atualizarTelasAposNotaFinal() {
+  try { if (turmaAtiva?.id) cacheInvalidar(turmaAtiva.id); } catch (e) {}
+  try {
+    const rel = document.getElementById('pagina-relatorio-geral');
+    if (rel && rel.style.display !== 'none' && typeof carregarRelatorio === 'function') {
+      carregarRelatorio(document.getElementById('sel-rel-tri')?.value || '1');
+    }
+  } catch (e) { console.warn('[CNT] Falha ao atualizar relatório:', e); }
+  try {
+    if (avaliacaoAtiva?.id && _isNotaFinal(avaliacaoAtiva) && typeof abrirNotas === 'function') abrirNotas(avaliacaoAtiva.id);
+  } catch (e) { console.warn('[CNT] Falha ao atualizar notas:', e); }
 }
 
 // Expõe a nota confirmada para uso no relatório/ficha do aluno (async — Supabase)
@@ -1313,15 +1336,18 @@ async function abrirNotas(avalId) {
   // Notas das OUTRAS avaliações de recuperação da divisão (a ativa, se for
   // recuperação, vem de mapNotas). Só leitura: serve para o resultado do aluno.
   let recOutras = {};
-  if (!isConfirmar) {
-    let avRecOutras = avaisRecup.filter(a => String(a.id) !== String(avaliacaoAtiva.id));
-    if (isFundamentalI() && avalDiscFiltro) avRecOutras = avRecOutras.filter(a => a.disciplina === avalDiscFiltro);
-    if (avRecOutras.length) {
-      const notasRec = await api(`notas?avaliacao_id=in.(${avRecOutras.map(a => a.id).join(',')})&select=*`) || [];
-      notasRec.forEach(n => { (recOutras[n.aluno_id] = recOutras[n.aluno_id] || []).push(n); });
-    }
+  let avRecOutras = avaisRecup.filter(a => String(a.id) !== String(avaliacaoAtiva.id));
+  if (isFundamentalI() && avalDiscFiltro) avRecOutras = avRecOutras.filter(a => a.disciplina === avalDiscFiltro);
+  if (avRecOutras.length) {
+    const notasRec = await api(`notas?avaliacao_id=in.(${avRecOutras.map(a => a.id).join(',')})&select=*`) || [];
+    notasRec.forEach(n => { (recOutras[n.aluno_id] = recOutras[n.aluno_id] || []).push(n); });
   }
   window._recOutras = recOutras;
+  // Tela Nota Final: "Nota somada" = soma das avaliações com a recuperação já
+  // aplicada (mesma conta do relatório). Nenhuma nota é alterada.
+  if (isConfirmar) {
+    Object.keys(recOutras).forEach(id => { somaTri[id] = _resultadoComRecuperacao(somaTri[id] || 0, recOutras[id]); });
+  }
 
   const alunosVisiveis = isRecup
     ? _recListaVisivel(alunosTurma, mapNotas, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), null)
