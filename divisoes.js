@@ -494,7 +494,6 @@ function valoresDaDivisao(tri) {
 // ── INVALIDAÇÃO ──────────────────────────────────────────────────────────────
 // Limpa o cache quando o SIREDE altera parâmetros ou o professor troca de escola.
 function divisoesInvalidar(escolaId, periodoLetivoId) {
-  _divisoesMetasCache.clear();
   if (escolaId || periodoLetivoId) {
     const chave = _divisoesChave(escolaId, periodoLetivoId);
     _divisoesContextos.delete(chave);
@@ -614,30 +613,6 @@ function divisoesRenderChipsAulas() {
   const chip = (valor, label) =>
     `<button class="chip orange${String(valor) === atual ? ' active' : ''}" id="aulas-chip-${valor}" data-tri="${valor}" onclick="filtrarAulasTri(this)" style="font-size:11px;padding:4px 10px;">${label}</button>`;
   wrap.innerHTML = chip('todos', 'Todos') + divs.map(d => chip(d.ordem, divisaoRotuloCurto(d))).join('');
-}
-
-// ── METAS DE AULAS ───────────────────────────────────────────────────────────
-// A meta de aulas é cadastrada no SIREDE (metas_aulas), por turma e divisão.
-// Quando não existe, a tela informa a ausência — nunca inventa 67/67/66.
-const _divisoesMetasCache = new Map();
-
-async function divisoesMetaAulas(turmaId, ordem) {
-  if (!turmaId || ordem == null || ordem === '') return null;
-  const k = `${turmaId}::${ordem}`;
-  if (_divisoesMetasCache.has(k)) return _divisoesMetasCache.get(k);
-  let meta = null;
-  try {
-    const rows = await api(`metas_aulas?turma_id=eq.${turmaId}&trimestre=eq.${ordem}&select=total_aulas&limit=1`);
-    if (Array.isArray(rows) && rows[0] && rows[0].total_aulas != null) meta = Number(rows[0].total_aulas);
-  } catch (e) {
-    _divisoesAviso('meta-erro-' + k, `não foi possível ler metas_aulas da turma ${turmaId} (${e.message}).`);
-  }
-  if (meta == null) {
-    _divisoesAviso('meta-ausente-' + k,
-      `a turma ${turmaId} não tem meta de aulas cadastrada em metas_aulas para a divisão de ordem ${ordem}.`);
-  }
-  _divisoesMetasCache.set(k, meta);
-  return meta;
 }
 
 // ── CAPACIDADE DO BANCO (coluna divisao_id) ──────────────────────────────────

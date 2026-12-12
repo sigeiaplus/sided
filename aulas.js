@@ -443,13 +443,6 @@ async function duplicarAulasSelecionadas() {
   }
 }
 
-// Meta de aulas vem de metas_aulas (SIREDE), por turma e divisão. Não existe
-// mais padrão 67/67/66: sem cadastro, devolve null e a tela informa a ausência.
-async function _getMetaAulas(turmaId, tri) {
-  if (tri == null || tri === '') return null;
-  return divisoesMetaAulas(turmaId, tri);
-}
-
 async function atualizarContadorAulas() {
   let lista = [...aulasTurma];
   if (aulasTriFiltro && aulasTriFiltro !== 'todos') {

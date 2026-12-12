@@ -5692,12 +5692,11 @@ function cfgCancelDivisao() {
 function cfgAddDivisao() {
   const nome = document.getElementById('cfg-div-nome').value.trim();
   const pts = document.getElementById('cfg-div-pts').value;
-  const aulas = document.getElementById('cfg-div-aulas').value;
   const inicio = document.getElementById('cfg-div-inicio').value;
   const fim = document.getElementById('cfg-div-fim').value;
   if (!nome) { document.getElementById('cfg-div-nome').focus(); return; }
   cfgDivisaoCount++;
-  const meta = `${pts} pts · ${aulas} aulas${inicio && fim ? ' · ' + cfgFmtDate(inicio) + ' – ' + cfgFmtDate(fim) : ''}`;
+  const meta = `${pts} pts${inicio && fim ? ' · ' + cfgFmtDate(inicio) + ' – ' + cfgFmtDate(fim) : ''}`;
   const html = `<div class="cfg-divisao-item">
     <div class="cfg-divisao-item-left">
       <span class="cfg-divisao-badge">${cfgDivisaoCount}°</span>
@@ -8403,7 +8402,7 @@ abrirTurma = async function(id) {
           <div class="cfg-card-icon" style="background:#EEF2FF;">
             <svg width="17" height="17" fill="none" stroke="#4338CA" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
           </div>
-          <div class="cfg-card-header-text"><h3>Avaliação e Aulas</h3><p>Divisões do ano letivo, pontuações e metas de aulas</p></div>
+          <div class="cfg-card-header-text"><h3>Avaliação e Aulas</h3><p>Divisões do ano letivo e pontuações</p></div>
           <div class="cfg-card-chevron"><svg width="13" height="13" fill="none" stroke="#2563EB" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
         </div>
         <div class="cfg-card-body">
@@ -8411,14 +8410,14 @@ abrirTurma = async function(id) {
             <div class="cfg-divisao-item">
               <div class="cfg-divisao-item-left">
                 <span class="cfg-divisao-badge">1°</span>
-                <div><div class="cfg-divisao-name">1º Bimestre</div><div class="cfg-divisao-meta">25 pts · 20 aulas · 01/02 – 30/04</div></div>
+                <div><div class="cfg-divisao-name">1º Bimestre</div><div class="cfg-divisao-meta">25 pts · 01/02 – 30/04</div></div>
               </div>
               <button class="cfg-btn-del" onclick="cfgRemoveDivisao(this)"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
             </div>
             <div class="cfg-divisao-item">
               <div class="cfg-divisao-item-left">
                 <span class="cfg-divisao-badge">2°</span>
-                <div><div class="cfg-divisao-name">2º Bimestre</div><div class="cfg-divisao-meta">25 pts · 20 aulas · 05/05 – 31/07</div></div>
+                <div><div class="cfg-divisao-name">2º Bimestre</div><div class="cfg-divisao-meta">25 pts · 05/05 – 31/07</div></div>
               </div>
               <button class="cfg-btn-del" onclick="cfgRemoveDivisao(this)"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
             </div>
@@ -8427,7 +8426,6 @@ abrirTurma = async function(id) {
             <div class="cfg-divisao-form-row"><label>Nome da Divisão</label><input class="cfg-inp" type="text" id="cfg-div-nome" placeholder="Ex: 3º Bimestre" style="flex:1;min-width:140px;"/></div>
             <div class="cfg-divisao-form-row"><label>Tipo</label><select class="cfg-sel" id="cfg-div-tipo"><option>Bimestral</option><option>Trimestral</option><option>Semestral</option><option>Anual</option><option>Personalizado</option></select></div>
             <div class="cfg-divisao-form-row"><label>Valor Total (pts)</label><input class="cfg-inp-num" type="number" id="cfg-div-pts" value="25" min="1" max="100"/></div>
-            <div class="cfg-divisao-form-row"><label>Meta de Aulas</label><input class="cfg-inp-num" type="number" id="cfg-div-aulas" value="20" min="1"/></div>
             <div class="cfg-divisao-form-row"><label>Período (opcional)</label><div class="cfg-date-range"><input class="cfg-inp-date" type="date" id="cfg-div-inicio"/><span>até</span><input class="cfg-inp-date" type="date" id="cfg-div-fim"/></div></div>
             <div class="cfg-inline-btns">
               <button class="cfg-btn-cancel-sm" onclick="cfgCancelDivisao()">Cancelar</button>

@@ -179,10 +179,6 @@ async function carregarDadosFechamento(profData, tri) {
     const alunos = await api(`alunos?turma_id=eq.${t.id}&select=id`) || [];
     const totalAlunos = alunos.length;
 
-    // Meta de aulas vem de metas_aulas (SIREDE), por turma e divisão.
-    // Sem cadastro, a turma fica em pendência — não se assume 67/67/66.
-    const diasLetivos = await divisoesMetaAulas(t.id, tri);
-
     // Datas da divisão vêm do núcleo divisoes.js (parametro_divisoes, via
     // turma → periodo_letivo_id → matriz → parametro_id), carregado uma vez
     // por contexto e reaproveitado por toda a tela.
@@ -230,8 +226,7 @@ async function carregarDadosFechamento(profData, tri) {
       }
       aulasComChamada = idsComChamada.size;
     }
-    const temPendAulas = diasLetivos == null ? true : aulasComChamada < totalAulasCriadas;
-    const temPendMeta = diasLetivos == null;
+    const temPendAulas = aulasComChamada < totalAulasCriadas;
 
     // Pontuação da divisão vem de parametro_divisoes.valor_divisao. Sem valor
     // cadastrado, a pendência fica explícita — não se assume 30/40.
@@ -257,7 +252,7 @@ async function carregarDadosFechamento(profData, tri) {
     const status = (temPendAulas || temPendNotas) ? 'pendencia' : 'apta';
     return [{ turma: t, td, status, disciplina: discNome, p: {
       totalAulasCriadas, aulasLecionadas: aulasComChamada, temPendAulas,
-      temPendMeta, diasLetivos, tipoLancamento: _divisaoAtual?.tipoLancamento || null,
+      tipoLancamento: _divisaoAtual?.tipoLancamento || null,
       pontosLancados, maxPontosTri, temPendNotas, configDivisaoOk: maxPontosTri != null
     }}];
   }))).flat();
@@ -338,7 +333,6 @@ function renderFechamentoCategoria(categoria) {
       <div style="margin-top:12px;">
         <div style="display:flex;gap:16px;font-size:12px;margin-bottom:10px;flex-wrap:wrap;justify-content:flex-end;">
           <span style="color:${r.p.temPendAulas?'#E24B4A':'var(--text-muted)'};">Aulas lecionadas: <strong>${r.p.aulasLecionadas}/${r.p.totalAulasCriadas}</strong></span>
-          ${r.p.temPendMeta ? `<span style="color:#B45309;background:#FEF3C7;padding:2px 8px;border-radius:6px;">Meta de aulas não cadastrada em metas_aulas</span>` : ''}
           <span style="color:${r.p.temPendNotas?'#E24B4A':'var(--text-muted)'};">Notas registradas: <strong>${r.p.pontosLancados}/${r.p.maxPontosTri ?? '—'}</strong></span>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
@@ -365,7 +359,6 @@ function renderFechamentoCategoria(categoria) {
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;">
         <div style="display:flex;gap:12px;font-size:12px;color:var(--text-muted);">
           <span>Aulas lecionadas: <strong>${r.p.aulasLecionadas}/${r.p.totalAulasCriadas}</strong></span>
-          ${r.p.temPendMeta ? `<span style="color:#B45309;background:#FEF3C7;padding:2px 8px;border-radius:6px;">Meta de aulas não cadastrada em metas_aulas</span>` : ''}
           <span>Notas: <strong>${r.p.pontosLancados}/${r.p.maxPontosTri ?? '—'}</strong></span>
         </div>
         <button onclick="confirmarFecharTrimestre('${r.td.id}', '${r.disciplina||''}', this)"
