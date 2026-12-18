@@ -1184,32 +1184,28 @@ async function renderFichaFaltas(alunoId) {
   }
 }
 
-// Cache de bloqueio de trimestre (turmaId::tri -> boolean), válido por 2 min
+// Cache compatível com fechamento.js. A leitura de bloqueio NÃO usa valor em
+// cache: assim, reabrir uma divisão (inclusive pelo SIPRO) remove o bloqueio
+// imediatamente, sem esperar expiração.
 const _bloqueioCache = {};
-function _bloqueioKey(tri) { return `${turmaAtiva?.id}::${tri}`; }
-function _bloqueioCacheLer(tri) {
-  const e = _bloqueioCache[_bloqueioKey(tri)];
-  if (!e) return undefined;
-  if (Date.now() - e.ts > 120000) { delete _bloqueioCache[_bloqueioKey(tri)]; return undefined; }
-  return e.v;
+function invalidarCacheBloqueio(tri) {
+  Object.keys(_bloqueioCache).forEach(k => {
+    if (tri == null || k.endsWith(`::${tri}`)) delete _bloqueioCache[k];
+  });
 }
-function _bloqueioCacheSet(tri, v) { _bloqueioCache[_bloqueioKey(tri)] = { v, ts: Date.now() }; }
 
-// Verifica se a DIVISÃO está fechada para a turma ativa. `tri` é a
-// `ordem_divisao` gravada na coluna legada `trimestre`.
+// Verifica se a DIVISÃO está fechada para a turma/disciplina ativa. `tri` é a
+// `ordem_divisao` gravada na coluna legada `trimestre`. O fechamento acadêmico
+// continua valendo; lançar/consultar no SIPRO não cria fechamento.
 async function trimestresEstaFechado(tri) {
   if (!turmaAtiva || tri == null || tri === '') return false;
-  const cached = _bloqueioCacheLer(tri);
-  if (cached !== undefined) return cached;
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
   const tdId = turmaDisciplinaAtiva?.id;
   const query = tdId
     ? `trimestres_fechados?turma_disciplina_id=eq.${tdId}&trimestre=eq.${tri}&aberto_em=is.null&select=id&limit=1`
     : `trimestres_fechados?turma_id=eq.${turmaAtiva.id}&professor_id=eq.${profData.id}&trimestre=eq.${tri}&aberto_em=is.null&select=id&limit=1`;
   const res = await api(query);
-  const v = !!(res && res.length > 0);
-  _bloqueioCacheSet(tri, v);
-  return v;
+  return !!(res && res.length > 0);
 }
 
 async function verificarBloqueio(tri) {

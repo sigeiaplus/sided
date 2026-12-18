@@ -420,7 +420,10 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
     mostrarToast('Divisão fechada com sucesso! Somente visualização até o Administrador reabrir.');
     btn.textContent = '✓ Fechado!';
     btn.style.background = '#22C55E';
-    Object.keys(_bloqueioCache).forEach(k => { if (k.endsWith(`::${ftTriAtivo}`)) delete _bloqueioCache[k]; });
+    if (typeof invalidarCacheBloqueio === 'function') invalidarCacheBloqueio(ftTriAtivo);
+    else if (typeof _bloqueioCache !== 'undefined' && _bloqueioCache) {
+      Object.keys(_bloqueioCache).forEach(k => { if (k.endsWith(`::${ftTriAtivo}`)) delete _bloqueioCache[k]; });
+    }
     await new Promise(r => setTimeout(r, 900));
     await carregarDadosFechamento(profData, ftTriAtivo);
   } catch(e) {

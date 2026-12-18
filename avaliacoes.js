@@ -83,25 +83,31 @@ function _alunosElegiveisRecuperacao(divisao, somaTri) {
   return alunosTurma.filter(a => (somaTri[a.id] || 0) < limite);
 }
 
-// Grava notas_confirmadas sem duplicar. Com turma_disciplina_id usa o upsert
-// pela chave (aluno_id, trimestre, turma_disciplina_id). Em PostgreSQL NULL não
-// conflita com NULL, então registros SEM turma_disciplina_id são localizados
-// antes (mesma turma/aluno/divisão) e atualizados, em vez de inseridos de novo.
+// Grava notas_confirmadas sem duplicar. A chave lógica oficial da integração
+// é (aluno_id, turma_disciplina_id, divisao_id). Registros legados sem
+// divisao_id/turma_disciplina_id são localizados antes de gravar (PostgreSQL
+// não considera NULL igual a NULL em índice único).
 async function _gravarNotasConfirmadas(registros) {
   const lista = Array.isArray(registros) ? registros : [registros];
-  const comTd = lista.filter(r => r.turma_disciplina_id != null);
-  const semTd = lista.filter(r => r.turma_disciplina_id == null);
+  const comChave = lista.filter(r => r.turma_disciplina_id != null && r.divisao_id != null);
+  const semChave = lista.filter(r => r.turma_disciplina_id == null || r.divisao_id == null);
   const resultados = [];
-  if (comTd.length) {
-    resultados.push(await api('notas_confirmadas?on_conflict=aluno_id,trimestre,turma_disciplina_id', {
+  if (comChave.length) {
+    resultados.push(await api('notas_confirmadas?on_conflict=aluno_id,turma_disciplina_id,divisao_id', {
       method : 'POST',
       headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
-      body   : JSON.stringify(comTd)
+      body   : JSON.stringify(comChave)
     }));
   }
-  for (const reg of semTd) {
+  for (const reg of semChave) {
+    const filtroTd = reg.turma_disciplina_id
+      ? `&turma_disciplina_id=eq.${encodeURIComponent(reg.turma_disciplina_id)}`
+      : `&turma_disciplina_id=is.null`;
+    const filtroDiv = reg.divisao_id
+      ? `&divisao_id=eq.${encodeURIComponent(reg.divisao_id)}`
+      : `&trimestre=eq.${reg.trimestre}`;
     const ja = await api(
-      `notas_confirmadas?aluno_id=eq.${reg.aluno_id}&trimestre=eq.${reg.trimestre}&turma_id=eq.${reg.turma_id}&turma_disciplina_id=is.null&select=id&limit=1`
+      `notas_confirmadas?aluno_id=eq.${encodeURIComponent(reg.aluno_id)}${filtroTd}${filtroDiv}&select=id&limit=1`
     ) || [];
     if (ja[0]?.id != null) {
       resultados.push(await api(`notas_confirmadas?id=eq.${ja[0].id}`, { method: 'PATCH', body: JSON.stringify(reg) }));
@@ -169,14 +175,8 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
       return;
     }
 
-    // Checa se já existe um total bloqueado pela secretaria — se sim, não mexe.
-    const existentes = await api(
-      `totais_disciplina_trimestre?aluno_id=eq.${alunoId}&turma_disciplina_id=eq.${turmaDisciplinaId}&disciplina_id=eq.${disciplinaId}&trimestre=eq.${trimestre}&select=bloqueado_secretaria`
-    ) || [];
-    if (existentes[0]?.bloqueado_secretaria === true) {
-      console.log('[sincronizarTotalTrimestre] Total bloqueado pela secretaria, não sobrescrevendo.', { alunoId, turmaDisciplinaId, trimestre });
-      return;
-    }
+    // O SIDED+ é a fonte de verdade do total pedagógico. O sinalizador
+    // `bloqueado_secretaria` do SIPRO não impede a atualização do SIDED+.
 
     // Avaliações NORMAIS desse turma_disciplina_id/divisão. A avaliação de
     // recuperação e a "nota final" consolidada não entram na soma de
@@ -212,10 +212,10 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
         aluno_id: alunoId,
         turma_disciplina_id: turmaDisciplinaId,
         disciplina_id: disciplinaId,
+        divisao_id: divisaoSync.id,
         trimestre: trimestre,
         total: total,
-        origem: 'sided',
-        bloqueado_secretaria: false,
+        origem: 'automatico',
         atualizado_em: new Date().toISOString()
       })
     });
@@ -234,6 +234,98 @@ async function sincronizarTotalTrimestreLote(alunoIds, turmaDisciplinaId, trimes
   await Promise.all(
     idsUnicos.map(id => sincronizarTotalTrimestre(id, turmaDisciplinaId, trimestre))
   );
+}
+
+// ── INTEGRAÇÃO OFICIAL: notas_confirmadas.nota_final ─────────────────────────
+// Chave lógica: (aluno_id, turma_disciplina_id, divisao_id).
+// O SIDED+ calcula a nota final (avaliações normais + recuperação pela regra
+// única) e atualiza notas_confirmadas. O SIPRO apenas consulta esta tabela.
+
+function _divisaoParaNotaFinal(tri) {
+  if (typeof divisaoPorValor === 'function') {
+    const d = divisaoPorValor(tri);
+    if (d) return d;
+  }
+  if (turmaAtiva && typeof divisaoDaTurmaPorOrdem === 'function') {
+    return divisaoDaTurmaPorOrdem(turmaAtiva, tri);
+  }
+  return null;
+}
+
+function _calcularNotaFinalDivisao(avaliacoesDiv, notasAluno) {
+  const avNorm = (avaliacoesDiv || []).filter(a => a.tipo !== 'recuperacao' && !_isNotaFinal(a));
+  const avRec = (avaliacoesDiv || []).filter(a => a.tipo === 'recuperacao');
+  const porAval = {};
+  (notasAluno || []).forEach(n => { porAval[n.avaliacao_id] = n; });
+  let base = 0;
+  avNorm.forEach(a => { base += _notaContribuicao(porAval[a.id]); });
+  const linhasRec = avRec.map(a => porAval[a.id]).filter(Boolean);
+  return { base, final: _resultadoComRecuperacao(base, linhasRec) };
+}
+
+async function sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri) {
+  const ids = [...new Set((alunoIds || []).filter(Boolean).map(String))];
+  if (!ids.length || !turmaDisciplinaId || tri == null) return;
+  const divisao = _divisaoParaNotaFinal(tri);
+  if (!divisao || !divisao.id) {
+    console.warn('[notas_confirmadas] Divisão não encontrada para sincronizar:', tri);
+    return;
+  }
+  try {
+    const tdRows = await api(`turma_disciplinas?id=eq.${turmaDisciplinaId}&select=id,turma_id,professor_id`) || [];
+    const td = tdRows[0];
+    if (!td) return;
+    const avais = await api(`avaliacoes?turma_disciplina_id=eq.${turmaDisciplinaId}&trimestre=eq.${tri}&select=id,nome,tipo`) || [];
+    if (!avais.length) return;
+    const idsAvais = avais.map(a => a.id);
+    const todasNotas = await api(
+      `notas?avaliacao_id=in.(${idsAvais.join(',')})&select=avaliacao_id,aluno_id,nota,recuperacao_paralela,nao_realizado,ausente,excluido_rec,motivos`
+    ) || [];
+    const notasPorAluno = {};
+    todasNotas.forEach(n => {
+      const k = String(n.aluno_id);
+      (notasPorAluno[k] = notasPorAluno[k] || []).push(n);
+    });
+    const existentes = await api(
+      `notas_confirmadas?turma_disciplina_id=eq.${turmaDisciplinaId}&divisao_id=eq.${encodeURIComponent(divisao.id)}&aluno_id=in.(${ids.join(',')})&select=aluno_id,justificativa`
+    ) || [];
+    const existentesPorAluno = {};
+    existentes.forEach(r => { existentesPorAluno[String(r.aluno_id)] = r; });
+    const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
+    const professorId = td.professor_id || profData.id || null;
+    const agora = new Date().toISOString();
+    const registros = [];
+    ids.forEach(alunoId => {
+      const notasAluno = notasPorAluno[alunoId] || [];
+      const existente = existentesPorAluno[alunoId];
+      if (!notasAluno.length && !existente) return;
+      const calc = _calcularNotaFinalDivisao(avais, notasAluno);
+      registros.push({
+        turma_id: td.turma_id || turmaAtiva?.id || null,
+        turma_disciplina_id: turmaDisciplinaId,
+        aluno_id: alunoId,
+        professor_id: professorId,
+        trimestre: Number(tri),
+        divisao_id: divisao.id,
+        nota_final: Number(calc.final.toFixed(2)),
+        soma_original: Number(calc.base.toFixed(2)),
+        justificativa: existente?.justificativa && !/^Lançado via Nota Final$/i.test(existente.justificativa)
+          ? existente.justificativa
+          : 'Recalculado pelo SIDED+',
+        updated_at: agora
+      });
+    });
+    if (!registros.length) return;
+    await _gravarNotasConfirmadas(registros);
+  } catch (e) {
+    console.error('[notas_confirmadas] Erro ao sincronizar:', e);
+  }
+}
+
+// Recalcula o total interno (se necessário) e a nota final oficial da divisão.
+async function sincronizarIntegracaoDivisao(alunoIds, turmaDisciplinaId, tri) {
+  await sincronizarTotalTrimestreLote(alunoIds, turmaDisciplinaId, tri);
+  await sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri);
 }
 
 async function _inicializarFiltroDiscAval() {
@@ -398,8 +490,12 @@ async function cnt_atualizarSoma() {
 
   // Verificar se já tem nota confirmada no Supabase
   const _tdFilter = turmaDisciplinaAtiva?.id ? `&turma_disciplina_id=eq.${turmaDisciplinaAtiva.id}` : '';
+  const _divAtual = _divisaoParaNotaFinal(tri);
+  const _divFilter = _divAtual?.id
+    ? `&divisao_id=eq.${encodeURIComponent(_divAtual.id)}`
+    : `&trimestre=eq.${tri}`;
   const ja = await api(
-    `notas_confirmadas?aluno_id=eq.${alunoId}&trimestre=eq.${tri}${_tdFilter}&select=*&limit=1`
+    `notas_confirmadas?aluno_id=eq.${encodeURIComponent(alunoId)}${_tdFilter}${_divFilter}&select=*&limit=1`
   );
 
   if (ja && ja[0]) {
@@ -474,9 +570,10 @@ async function cnt_salvar() {
   const payload = {
     turma_id             : turmaAtiva.id,
     turma_disciplina_id  : turmaDisciplinaAtiva?.id || null,
-    aluno_id             : parseInt(alunoId),
+    aluno_id             : alunoId,
     professor_id         : profData.id,
     trimestre            : triNum,
+    divisao_id           : divisaoCnt.id,
     nota_final           : nota,
     soma_original        : _cntSomaAtual,
     justificativa        : just,
@@ -484,7 +581,6 @@ async function cnt_salvar() {
   };
 
   try {
-    // `divisao_id` só entra quando a coluna existir (sem inventar schema).
     const payloadFinal = await divisoesComDivisaoId('notas_confirmadas', payload, divisaoCnt);
     const res = await _gravarNotasConfirmadas(payloadFinal);
     console.log('[CNT] Salvo:', res);
@@ -508,18 +604,15 @@ async function cnt_remover() {
   if (!confirm('Remover a nota confirmada? A soma calculada voltará a ser exibida.')) return;
 
   try {
-    const _tdFilterRem = turmaDisciplinaAtiva?.id ? `&turma_disciplina_id=eq.${turmaDisciplinaAtiva.id}` : '';
-    const apagadas = await api(
-      `notas_confirmadas?aluno_id=eq.${alunoId}&trimestre=eq.${tri}${_tdFilterRem}`,
-      { method: 'DELETE' }
-    );
-    // O Supabase devolve as linhas apagadas. Lista vazia = nada foi removido
-    // (filtro não achou ou o banco não permitiu apagar): não dizer que removeu.
-    if (Array.isArray(apagadas) && apagadas.length === 0) {
-      mostrarToast('Nada foi removido: o banco não apagou a nota confirmada.');
+    // Não apaga o registro oficial (preserva histórico e evita exposição de
+    // DELETE no banco): remove a correção manual e regrava o valor calculado
+    // pelo SIDED+ na mesma chave lógica.
+    if (!turmaDisciplinaAtiva?.id) {
+      mostrarToast('Selecione uma turma/disciplina para recalcular a nota final.');
       return;
     }
-    mostrarToast('Nota confirmada removida.');
+    await sincronizarNotasConfirmadasLote([alunoId], turmaDisciplinaAtiva.id, parseInt(tri));
+    mostrarToast('Nota manual substituída pelo valor recalculado pelo SIDED+.');
     fecharModal('modal-confirmar-nota-tri');
     _atualizarTelasAposNotaFinal();
   } catch (e) {
@@ -546,8 +639,10 @@ function _atualizarTelasAposNotaFinal() {
 // Expõe a nota confirmada para uso no relatório/ficha do aluno (async — Supabase)
 async function cntObterNotaFinal(turmaId, tri, alunoId) {
   const _tdFilter = turmaDisciplinaAtiva?.id ? `&turma_disciplina_id=eq.${turmaDisciplinaAtiva.id}` : '';
+  const _div = _divisaoParaNotaFinal(tri);
+  const _divFilter = _div?.id ? `&divisao_id=eq.${encodeURIComponent(_div.id)}` : `&trimestre=eq.${tri}`;
   const res = await api(
-    `notas_confirmadas?aluno_id=eq.${alunoId}&trimestre=eq.${tri}${_tdFilter}&select=nota_final&limit=1`
+    `notas_confirmadas?aluno_id=eq.${encodeURIComponent(alunoId)}${_tdFilter}${_divFilter}&select=nota_final&limit=1`
   );
   return res && res[0] ? res[0].nota_final : null;
 }
@@ -1067,6 +1162,9 @@ async function salvarAvaliacao() {
   try {
     // Identificação principal quando a coluna existir; `trimestre` continua
     // sendo gravado para compatibilidade com as telas e dados históricos.
+    const avalAntes = editandoAvalId
+      ? avaliacoesTurma.find(a => String(a.id) === String(editandoAvalId))
+      : null;
     const bodyFinal = await divisoesComDivisaoId('avaliacoes', body, divisaoPorValor(body.trimestre));
     if (editandoAvalId) {
       await api(`avaliacoes?id=eq.${editandoAvalId}`, { method: 'PATCH', body: JSON.stringify(bodyFinal) });
@@ -1090,6 +1188,13 @@ async function salvarAvaliacao() {
     delete _cache[_cacheKey(turmaAtiva.id, 'avaliacoes')];
     // Recarregar com contagem real de notas
     await carregarAvaliacoes();
+    // Alterar a avaliação (pontos, tipo, divisão) afeta a nota final.
+    if (turmaDisciplinaIdParaSalvar && !Number.isNaN(parseInt(body.trimestre))) {
+      await sincronizarIntegracaoDivisao(alunosTurma.map(a => a.id), turmaDisciplinaIdParaSalvar, parseInt(body.trimestre));
+    }
+    if (avalAntes && avalAntes.turma_disciplina_id && String(avalAntes.trimestre) !== String(body.trimestre)) {
+      await sincronizarIntegracaoDivisao(alunosTurma.map(a => a.id), avalAntes.turma_disciplina_id, avalAntes.trimestre);
+    }
     if (typeof mostrarToastAvaliacao === 'function') mostrarToastAvaliacao();
     else if (typeof mostrarToast === 'function') mostrarToast('Avaliação salva com sucesso!');
   } catch(e) {
@@ -1105,8 +1210,16 @@ async function excluirAvaliacao(id) {
   const avalExcluir = avaliacoesTurma.find(a => String(a.id) === String(id));
   if (avalExcluir && await verificarBloqueio(avalExcluir.trimestre)) return;
   if (!confirm('Excluir esta avaliação?')) return;
+  let alunosAfetados = [];
+  try {
+    const notasAv = await api(`notas?avaliacao_id=eq.${id}&select=aluno_id`) || [];
+    alunosAfetados = notasAv.map(n => n.aluno_id).filter(Boolean);
+  } catch (e) { /* segue sem lista */ }
   await api(`avaliacoes?id=eq.${id}`, { method: 'DELETE' });
   avaliacoesTurma = avaliacoesTurma.filter(a => a.id !== id);
+  if (avalExcluir?.turma_disciplina_id && alunosAfetados.length) {
+    await sincronizarIntegracaoDivisao(alunosAfetados, avalExcluir.turma_disciplina_id, avalExcluir.trimestre);
+  }
   delete gruposAvaliacaoConfig[_configGrupoKey(id)];
   _salvarConfigsGrupo();
   cacheSalvar(turmaAtiva.id, 'avaliacoes', avaliacoesTurma);
@@ -1840,9 +1953,12 @@ async function salvarNotasAluno(avancar = false) {
 
     await Promise.all(saves);
 
-    // Recalcula e envia o total do trimestre pro banco (fonte de verdade: SIDED+)
+    // Recalcula o total interno e a nota final oficial da divisão.
     if (avaliacaoAtiva?.turma_disciplina_id) {
       await sincronizarTotalTrimestre(aluno.id, avaliacaoAtiva.turma_disciplina_id, tri);
+      if (!_isNotaFinal(avaliacaoAtiva)) {
+        await sincronizarNotasConfirmadasLote([aluno.id], avaliacaoAtiva.turma_disciplina_id, tri);
+      }
     }
 
     mostrarToast(`✓ Notas de ${aluno.nome_completo.split(' ')[0]} salvas!`);
@@ -1893,6 +2009,9 @@ async function incluirAlunoRecuperacao() {
   if (window._mapNotas?.[id]) mapa[id] = { ...window._mapNotas[id], ...(mapa[id] || {}), excluido_rec: window._mapNotas[id].excluido_rec, motivos: window._mapNotas[id].motivos };
   alunosRecuperacaoExtra.add(id);
   _recRerender(mapa);
+  if (colunasOk && avaliacaoAtiva?.turma_disciplina_id) {
+    await sincronizarIntegracaoDivisao([id], avaliacaoAtiva.turma_disciplina_id, avaliacaoAtiva.trimestre);
+  }
 }
 
 async function removerAlunoRecuperacao(alunoId) {
@@ -1921,6 +2040,9 @@ async function removerAlunoRecuperacao(alunoId) {
   const mapa = _recCapturarTela();
   mapa[alunoId] = window._mapNotas[alunoId];
   _recRerender(mapa);
+  if (avaliacaoAtiva?.turma_disciplina_id) {
+    await sincronizarIntegracaoDivisao([alunoId], avaliacaoAtiva.turma_disciplina_id, avaliacaoAtiva.trimestre);
+  }
   mostrarToast('Aluno removido da recuperação.');
 }
 
@@ -1960,9 +2082,9 @@ async function salvarTodasNotas() {
       const chaveAval = turmaAtiva.id + '::avaliacoes';
       Object.keys(_cache).forEach(k => { if (k === chaveAval) delete _cache[k]; });
 
-      // Recalcula e envia o total do trimestre de todos os alunos do grupo
+      // Recalcula o total interno e a nota final oficial de todos os alunos do grupo.
       if (avaliacaoAtiva?.turma_disciplina_id) {
-        await sincronizarTotalTrimestreLote(
+        await sincronizarIntegracaoDivisao(
           alunosTurma.map(a => a.id),
           avaliacaoAtiva.turma_disciplina_id,
           avaliacaoAtiva.trimestre
@@ -2010,7 +2132,10 @@ async function salvarTodasNotas() {
         body   : JSON.stringify(upserts)
       });
 
-      // Salvar em notas_confirmadas (para relatório geral) — apenas alunos com nota final preenchida
+      // Salvar em notas_confirmadas (fonte oficial da integração) — usa o
+      // turma_disciplina_id REAL da avaliação (corrige turmas polivalentes).
+      const tdNotaFinal = avaliacaoAtiva.turma_disciplina_id || turmaDisciplinaAtiva?.id || null;
+      const divAval = _divisaoParaNotaFinal(avaliacaoAtiva.trimestre);
       const confirmadas = alunosTurma
         .map(a => {
           const recEl = document.getElementById(`rec-${a.id}`);
@@ -2018,10 +2143,11 @@ async function salvarTodasNotas() {
           if (notaFinalVal === null) return null;
           return {
             turma_id            : turmaAtiva.id,
-            turma_disciplina_id : turmaDisciplinaAtiva?.id || null,
+            turma_disciplina_id : tdNotaFinal,
             aluno_id            : a.id,
             professor_id        : profDataLocal.id,
             trimestre           : avaliacaoAtiva.trimestre,
+            divisao_id          : divAval?.id || null,
             nota_final          : notaFinalVal,
             soma_original       : somaTri[a.id] ?? 0,
             justificativa       : 'Lançado via Nota Final',
@@ -2031,16 +2157,14 @@ async function salvarTodasNotas() {
         .filter(Boolean);
 
       if (confirmadas.length) {
-        // `divisao_id` só entra quando a coluna existir.
-        const divAval = divisaoPorValor(avaliacaoAtiva.trimestre);
-        const comDivisao = divAval && await divisoesColunaExiste('notas_confirmadas')
-          ? confirmadas.map(c => ({ ...c, divisao_id: divAval.id }))
-          : confirmadas;
-        await _gravarNotasConfirmadas(comDivisao);
+        await _gravarNotasConfirmadas(confirmadas);
       }
 
-      // Nota Final não altera a soma "base" do trimestre (ela é a soma_original
-      // registrada em notas_confirmadas), então não recalcula totais_disciplina_trimestre aqui.
+      // Mantém o total interno coerente com as notas lançadas (sem depender
+      // do bloqueio do SIPRO).
+      if (tdNotaFinal) {
+        await sincronizarTotalTrimestreLote(alunosTurma.map(a => a.id), tdNotaFinal, avaliacaoAtiva.trimestre);
+      }
     } else {
       if (rows.length) await api('notas?on_conflict=avaliacao_id,aluno_id', {
         method : 'POST',
@@ -2048,9 +2172,9 @@ async function salvarTodasNotas() {
         body   : JSON.stringify(rows)
       });
 
-      // Recalcula e envia o total do trimestre de todos os alunos afetados
+      // Recalcula o total interno e a nota final oficial de todos os alunos afetados.
       if (rows.length && avaliacaoAtiva?.turma_disciplina_id) {
-        await sincronizarTotalTrimestreLote(
+        await sincronizarIntegracaoDivisao(
           rows.map(r => r.aluno_id),
           avaliacaoAtiva.turma_disciplina_id,
           avaliacaoAtiva.trimestre
