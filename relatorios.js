@@ -94,10 +94,8 @@ async function carregarRelatorio(tri) {
         const notasPorDisc = {};
         discsSet.forEach(d => {
           const avalsDisc = avalTri.filter(av => av.disciplina === d);
-          const soma = avalsDisc.reduce((s, av) => {
-            const n = notasMap[a.id]?.[av.id];
-            return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
-          }, 0);
+          // Mesma contribuição do cálculo oficial (nota + recuperação paralela).
+          const soma = avalsDisc.reduce((s, av) => s + _notaContribuicao(notasMap[a.id]?.[av.id]), 0);
           // Recuperação da disciplina pela regra única (maior nota + paralela).
           const linhasRec = avalRecup.filter(av => av.disciplina === d).map(av => notasMap[a.id]?.[av.id]);
           notasPorDisc[d] = _resultadoComRecuperacao(soma, linhasRec);
@@ -671,8 +669,7 @@ async function abrirFichaAluno(alunoId) {
         const avalsDisc = avNorm.filter(av => av.disciplina === d);
         let somaDisc = 0;
         avalsDisc.forEach(av => {
-          const n = mapNotas[av.id];
-          if (n && !n.nao_realizado && n.nota !== null) somaDisc += Number(n.nota);
+          somaDisc += _notaContribuicao(mapNotas[av.id]);
         });
         const recDisc = _resultadoComRecuperacao(somaDisc, (porTri[tri] || []).filter(a => a.tipo === 'recuperacao' && a.disciplina === d).map(a => mapNotas[a.id]));
         somaDivAno += limiteDisc == null ? recDisc : Math.min(recDisc, limiteDisc);
@@ -722,10 +719,7 @@ async function abrirFichaAluno(alunoId) {
       const discsSet = [...new Set(avNorm.map(a => a.disciplina).filter(Boolean))];
       discsSet.forEach(d => {
         const avalsDisc = avNorm.filter(av => av.disciplina === d);
-        let somaDisc = avalsDisc.reduce((s, av) => {
-          const n = mapNotas[av.id];
-          return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
-        }, 0);
+        let somaDisc = avalsDisc.reduce((s, av) => s + _notaContribuicao(mapNotas[av.id]), 0);
         // Teto por disciplina = valor da divisão no SIREDE (sem teto se não cadastrado)
         const limDiscFicha = maxPorTri[tri];
         const recDiscF = _resultadoComRecuperacao(somaDisc, avRecup.filter(a => a.disciplina === d).map(a => mapNotas[a.id]));
@@ -750,10 +744,7 @@ async function abrirFichaAluno(alunoId) {
       const discsSet = [...new Set(avNorm.map(a => a.disciplina).filter(Boolean))].sort();
       linhasNotas = discsSet.map(d => {
         const avalsDisc = avNorm.filter(av => av.disciplina === d);
-        const somaDisc = avalsDisc.reduce((s, av) => {
-          const n = mapNotas[av.id];
-          return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
-        }, 0);
+        const somaDisc = avalsDisc.reduce((s, av) => s + _notaContribuicao(mapNotas[av.id]), 0);
         const maxDisc = avalsDisc.reduce((s, av) => s + Number(av.pontos || 0), 0);
         return `<tr>
           <td style="padding:6px 0;color:var(--text);font-weight:600;">${d}</td>
@@ -837,10 +828,7 @@ async function abrirFichaAluno(alunoId) {
         const discsSet = [...new Set(avNorm.map(a => a.disciplina).filter(Boolean))];
         discsSet.forEach(d => {
           const avalsDisc = avNorm.filter(av => av.disciplina === d);
-          const somaDisc = avalsDisc.reduce((s, av) => {
-            const n = mapNotas[av.id];
-            return s + (n && !n.nao_realizado && n.nota !== null ? Number(n.nota) : 0);
-          }, 0);
+          const somaDisc = avalsDisc.reduce((s, av) => s + _notaContribuicao(mapNotas[av.id]), 0);
           const recDiscG = _resultadoComRecuperacao(somaDisc, avRecup.filter(a => a.disciplina === d).map(a => mapNotas[a.id]));
           soma += limiteDiscGraph == null ? recDiscG : Math.min(recDiscG, limiteDiscGraph);
         });
