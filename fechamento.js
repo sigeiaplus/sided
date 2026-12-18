@@ -244,6 +244,23 @@ async function carregarDadosFechamento(profData, tri) {
       notas.forEach(n => { if (n.nota !== null || n.nao_realizado) contPorAval[n.avaliacao_id] = (contPorAval[n.avaliacao_id]||0)+1; });
       avaisNormais.forEach(av => { if ((contPorAval[av.id]||0) >= totalAlunos) pontosLancados += Number(av.pontos); });
     }
+    // Nota Final registrada para todos os alunos (valor final em recuperacao_paralela)
+    // substitui a soma: a divisão conta como totalmente lançada, sem somar às normais.
+    const avaisNotaFinal = avais.filter(av => av.nome?.startsWith('__NOTA_FINAL__'));
+    if (avaisNotaFinal.length > 0 && totalAlunos > 0 && maxPontosTri != null) {
+      const idsAlunos = new Set(alunos.map(a => a.id));
+      const idsNF = avaisNotaFinal.map(a => a.id).join(',');
+      const notasNF = await api(`notas?avaliacao_id=in.(${idsNF})&select=avaliacao_id,aluno_id,recuperacao_paralela`) || [];
+      const contNF = {};
+      notasNF.forEach(n => {
+        if (idsAlunos.has(n.aluno_id) && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) {
+          contNF[n.avaliacao_id] = (contNF[n.avaliacao_id] || 0) + 1;
+        }
+      });
+      if (avaisNotaFinal.some(av => (contNF[av.id] || 0) >= totalAlunos)) pontosLancados = maxPontosTri;
+    }
+    // O contador nunca ultrapassa a pontuação da divisão.
+    if (maxPontosTri != null && pontosLancados > maxPontosTri) pontosLancados = maxPontosTri;
     // Pendências conforme o TIPO DE LANÇAMENTO da divisão: tipos sem avaliação
     // (ex.: lançamento apenas de frequência) não exigem nota lançada.
     const tipoLancDiv = _divisaoAtual?.tipoLancamento || null;

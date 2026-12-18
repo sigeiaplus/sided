@@ -778,13 +778,19 @@ async function carregarAvaliacoes() {
   const totalAlunos = alunosTurma.length;
 
   let contPorAval = {};
+  const contNotaFinalPorAval = {};
   if (avaliacoesTurma.length && totalAlunos) {
     const ids = avaliacoesTurma.map(a => a.id).join(',');
-    const notas = await api(`notas?avaliacao_id=in.(${ids})&select=avaliacao_id,aluno_id,nota,nao_realizado`) || [];
+    const notas = await api(`notas?avaliacao_id=in.(${ids})&select=avaliacao_id,aluno_id,nota,nao_realizado,recuperacao_paralela`) || [];
     const alunosSet = new Set(alunosTurma.map(a => a.id));
     notas.forEach(n => {
       if (alunosSet.has(n.aluno_id) && (n.nota !== null || n.nao_realizado)) {
         contPorAval[n.avaliacao_id] = (contPorAval[n.avaliacao_id] || 0) + 1;
+      }
+      // Nota Final: só vale como registrada quando o valor final foi lançado
+      // (fica em recuperacao_paralela; `nota` guarda apenas a soma de referência).
+      if (alunosSet.has(n.aluno_id) && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined) {
+        contNotaFinalPorAval[n.avaliacao_id] = (contNotaFinalPorAval[n.avaliacao_id] || 0) + 1;
       }
     });
   }
@@ -800,12 +806,18 @@ async function carregarAvaliacoes() {
   // Pontos lançados = soma dos pontos das avaliações normais do trimestre
   // onde TODOS os alunos têm nota. Para Fundamental I, filtra pela disciplina ativa.
   let pontosLancados = 0;
+  let notaFinalRegistrada = false;
   if (totalAlunos > 0) {
     avaliacoesTurma.forEach(aval => {
       if (aval.tipo === 'recuperacao') return;
-      if (_isNotaFinal(aval)) return;  // Nota final nunca é contabilizada
       if (parseInt(aval.trimestre) !== parseInt(triSel)) return;
       if (isFundamentalI() && avalDiscFiltro && aval.disciplina !== avalDiscFiltro) return;
+      if (_isNotaFinal(aval)) {
+        // Nota Final nunca soma pontos: se registrada para todos os alunos, ela
+        // substitui a soma e a divisão conta como totalmente lançada (abaixo).
+        if ((contNotaFinalPorAval[aval.id] || 0) >= totalAlunos) notaFinalRegistrada = true;
+        return;
+      }
       const count = contPorAval[aval.id] || 0;
       if (count >= totalAlunos) {
         // Nenhum limite por série/trimestre no código: o teto é o valor da
@@ -817,6 +829,10 @@ async function carregarAvaliacoes() {
       }
     });
   }
+
+  // Nota Final registrada substitui a soma (nunca 60 de 30). Sem pontuação da
+  // divisão cadastrada não há total a atingir, então a soma segue como está.
+  if (notaFinalRegistrada && maxEsperado != null) pontosLancados = maxEsperado;
 
   document.getElementById('counter-notas').textContent = `${pontosLancados} de ${maxEsperado ?? '—'}`;
 

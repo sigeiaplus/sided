@@ -61,7 +61,10 @@ function montar({ avaliacoes, notas, nivel = 'Fundamental II', tri = '1', discFi
 }
 
 const aval = (id, pontos, extra = {}) => ({ id, nome: 'Av ' + id, tipo: 'normal', trimestre: 1, pontos, disciplina: null, ...extra });
-const nota = (avaliacao_id, aluno_id, n = 5, extra = {}) => ({ avaliacao_id, aluno_id, nota: n, nao_realizado: false, ...extra });
+const nota = (avaliacao_id, aluno_id, n = 5, extra = {}) => ({ avaliacao_id, aluno_id, nota: n, recuperacao_paralela: null, nao_realizado: false, ...extra });
+// Nota Final: `nota` guarda a soma de referência; o valor final lançado fica em recuperacao_paralela.
+const nfLinhas = (id, final = 30, soma = 30) => [nota(id, 1, soma, { recuperacao_paralela: final }), nota(id, 2, soma, { recuperacao_paralela: final })];
+const NF = (id, extra = {}) => aval(id, 1, { nome: '__NOTA_FINAL__Nota Final', ...extra });
 const completa = (id, n = 5) => [nota(id, 1, n), nota(id, 2, n)];
 
 (async () => {
@@ -88,10 +91,45 @@ const completa = (id, n = 5) => [nota(id, 1, n), nota(id, 2, n)];
     assert.strictEqual(await t.contador(), '10 de 30');
   });
 
-  await teste('Nota Final (__NOTA_FINAL__) completa NÃO é contada', async () => {
+  await teste('Nota Final registrada CONTA, mas nunca ultrapassa o limite da divisão (25 + 5 + NF 30 = 30 de 30, não 60)', async () => {
     const t = montar({
-      avaliacoes: [aval(1, 10), aval(2, 1, { nome: '__NOTA_FINAL__Nota Final' }), aval(3, 20, { nome: '__NOTA_FINAL__' })],
-      notas: [...completa(1), ...completa(2, 27), ...completa(3, 18)]
+      avaliacoes: [aval(1, 25), aval(2, 5), NF(3)],
+      notas: [...completa(1), ...completa(2), ...nfLinhas(3, 30)]
+    });
+    assert.strictEqual(await t.contador(), '30 de 30');
+    assert.strictEqual(t.run('window._pontosLancadosPorTri[1].pontosLancados'), 30);
+  });
+
+  await teste('Nota Final registrada sozinha conta (divisão lançada pela Nota Final)', async () => {
+    const t = montar({ avaliacoes: [NF(1)], notas: nfLinhas(1, 27) });
+    assert.strictEqual(await t.contador(), '30 de 30');
+  });
+
+  await teste('Nota Final + normais parciais: continua limitado ao total (10 + NF = 30 de 30)', async () => {
+    const t = montar({ avaliacoes: [aval(1, 10), NF(2)], notas: [...completa(1), ...nfLinhas(2, 28)] });
+    assert.strictEqual(await t.contador(), '30 de 30');
+  });
+
+  await teste('Nota Final sem valor final lançado (só a soma de referência) NÃO conta', async () => {
+    const t = montar({
+      avaliacoes: [aval(1, 10), NF(2)],
+      notas: [...completa(1), nota(2, 1, 10), nota(2, 2, 10)]       // recuperacao_paralela null
+    });
+    assert.strictEqual(await t.contador(), '10 de 30');
+  });
+
+  await teste('Nota Final lançada só para parte dos alunos NÃO conta', async () => {
+    const t = montar({
+      avaliacoes: [aval(1, 10), NF(2)],
+      notas: [...completa(1), nota(2, 1, 10, { recuperacao_paralela: 25 }), nota(2, 2, 10)]
+    });
+    assert.strictEqual(await t.contador(), '10 de 30');
+  });
+
+  await teste('Nota Final de outra divisão não conta na divisão selecionada', async () => {
+    const t = montar({
+      avaliacoes: [aval(1, 10), NF(2, { trimestre: 2 })],
+      notas: [...completa(1), ...nfLinhas(2, 30)]
     });
     assert.strictEqual(await t.contador(), '10 de 30');
   });
@@ -121,16 +159,16 @@ const completa = (id, n = 5) => [nota(id, 1, n), nota(id, 2, n)];
     assert.strictEqual(await t.contador(), '0 de —');
   });
 
-  await teste('sem contagem duplicada: normal + Nota Final + recuperação + EII juntas = só a normal, uma vez', async () => {
+  await teste('sem contagem duplicada: normal + recuperação + EII (Nota Final sem valor final) = só a normal, uma vez', async () => {
     const t = montar({
       avaliacoes: [
         aval(1, 10),
-        aval(2, 1, { nome: '__NOTA_FINAL__Nota Final' }),
+        NF(2),
         aval(3, 10, { tipo: 'recuperacao' }),
         aval(4, 30, { trimestre: 3, tipo: 'recuperacao' }),
         aval(5, 5),                                           // normal pendente (1 de 2)
       ],
-      notas: [...completa(1), ...completa(2, 30), ...completa(3, 9), ...completa(4, 28), nota(5, 1)]
+      notas: [...completa(1), ...completa(2, 30), ...completa(3, 9), ...completa(4, 28), nota(5, 1)]   // NF: nota=soma, sem valor final
     });
     assert.strictEqual(await t.contador(), '10 de 30');
     // o valor também vai ao estado global usado por fechar divisão, sem duplicar
@@ -166,14 +204,14 @@ const completa = (id, n = 5) => [nota(id, 1, n), nota(id, 2, n)];
     assert.strictEqual(await t.contador(), '20 de 30');
   });
 
-  await teste('Fundamental I: filtro de disciplina conta só a disciplina ativa (Nota Final e recuperação seguem fora)', async () => {
+  await teste('Fundamental I: filtro de disciplina conta só a disciplina ativa (recuperação fora; Nota Final só com valor final)', async () => {
     const t = montar({
       nivel: 'Fundamental I', discFiltro: 'PORTUGUES',
       avaliacoes: [
         aval(1, 10, { disciplina: 'PORTUGUES' }),
         aval(2, 10, { disciplina: 'MATEMATICA' }),
         aval(3, 10, { disciplina: 'PORTUGUES', tipo: 'recuperacao' }),
-        aval(4, 1, { disciplina: 'PORTUGUES', nome: '__NOTA_FINAL__Nota Final' }),
+        NF(4, { disciplina: 'PORTUGUES' }),
       ],
       notas: [...completa(1), ...completa(2), ...completa(3), ...completa(4, 25)]
     });
