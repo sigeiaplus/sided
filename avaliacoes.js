@@ -83,17 +83,22 @@ function _alunosElegiveisRecuperacao(divisao, somaTri) {
   return alunosTurma.filter(a => (somaTri[a.id] || 0) < limite);
 }
 
-// Grava notas_confirmadas sem duplicar. A chave lógica oficial da integração
-// é (aluno_id, turma_disciplina_id, divisao_id). Registros legados sem
-// divisao_id/turma_disciplina_id são localizados antes de gravar (PostgreSQL
-// não considera NULL igual a NULL em índice único).
+// Grava notas_confirmadas sem duplicar. A chave lógica da integração é
+// (aluno_id, turma_disciplina_id, divisao_id), mas o ON CONFLICT precisa
+// apontar para a restrição UNIQUE que existe de fato no banco:
+// notas_confirmadas_aluno_trimestre_disc_key = (aluno_id, trimestre,
+// turma_disciplina_id). Como trimestre = divisoes.ordem (1:1 com divisao_id
+// dentro da escola), as duas chaves identificam o mesmo registro.
+// Registros legados sem divisao_id/turma_disciplina_id são localizados antes
+// de gravar (PostgreSQL não considera NULL igual a NULL em índice único).
+const NOTAS_CONFIRMADAS_ON_CONFLICT = 'aluno_id,trimestre,turma_disciplina_id';
 async function _gravarNotasConfirmadas(registros) {
   const lista = Array.isArray(registros) ? registros : [registros];
   const comChave = lista.filter(r => r.turma_disciplina_id != null && r.divisao_id != null);
   const semChave = lista.filter(r => r.turma_disciplina_id == null || r.divisao_id == null);
   const resultados = [];
   if (comChave.length) {
-    resultados.push(await api('notas_confirmadas?on_conflict=aluno_id,turma_disciplina_id,divisao_id', {
+    resultados.push(await api(`notas_confirmadas?on_conflict=${NOTAS_CONFIRMADAS_ON_CONFLICT}`, {
       method : 'POST',
       headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
       body   : JSON.stringify(comChave)
