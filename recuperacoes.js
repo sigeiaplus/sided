@@ -2,7 +2,6 @@
 // Estrutura própria (tabela recuperacoes, migration documentada à parte).
 // Não usa recuperacao_paralela, não altera histórico, não sobrescreve a
 // nota original: considerada = maior(original, recuperação).
-const MEDIA_MINIMA_ANUAL_PADRAO = 65;
 
 function _notaValida(v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0; }
 
@@ -14,12 +13,14 @@ function calcularRecuperacao({ notaOriginal, notaRecuperacao, situacao }) {
 }
 
 // Final: compara anual consolidada com a recuperação, uma única vez,
-// sem somar às divisões. >= média (65) aprova na disciplina; abaixo = REP
-// (demais regras de aprovação são etapa própria).
-function calcularRecuperacaoFinal({ notaAnual, notaRecuperacao, mediaMinima = MEDIA_MINIMA_ANUAL_PADRAO, situacao }) {
+// sem somar às divisões. A média é obrigatoriamente a configurada
+// (parametros.media_minima_anual / media_minima da divisão final);
+// sem média configurada o resultado fica pendente, sem regra inventada.
+function calcularRecuperacaoFinal({ notaAnual, notaRecuperacao, mediaMinima, situacao }) {
   const r = calcularRecuperacao({ notaOriginal: notaAnual, notaRecuperacao, situacao });
   if (r.situacao !== 'concluida') return { ...r, resultado: null };
-  return { ...r, resultado: r.considerada >= mediaMinima ? 'APV' : 'REP' };
+  if (!_notaValida(mediaMinima)) return { ...r, resultado: null, motivo: 'média mínima não configurada' };
+  return { ...r, resultado: r.considerada >= Number(mediaMinima) ? 'APV' : 'REP' };
 }
 
 function validarInclusaoManual({ origem, justificativa }) {
