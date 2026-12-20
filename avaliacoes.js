@@ -92,7 +92,46 @@ function _alunosElegiveisRecuperacao(divisao, somaTri) {
 // Registros legados sem divisao_id/turma_disciplina_id são localizados antes
 // de gravar (PostgreSQL não considera NULL igual a NULL em índice único).
 const NOTAS_CONFIRMADAS_ON_CONFLICT = 'aluno_id,trimestre,turma_disciplina_id';
+// Consolidação central (Etapa 2): único caminho de gravação oficial.
+// Serializa operações da mesma chave, bloqueia colisão entre divisões com
+// a mesma ordem e respeita bloqueado_secretaria sem sobrescrever.
+const _consolidacaoFilas = new Map();
+function _chaveConsolidacao(r) {
+  return [r.aluno_id, r.turma_disciplina_id, r.divisao_id || ('tri:' + r.trimestre)].join('|');
+}
+async function _validarConsolidacao(reg) {
+  if (reg.turma_disciplina_id != null && reg.trimestre != null) {
+    const totais = await api(
+      `totais_disciplina_trimestre?aluno_id=eq.${encodeURIComponent(reg.aluno_id)}&turma_disciplina_id=eq.${encodeURIComponent(reg.turma_disciplina_id)}&trimestre=eq.${encodeURIComponent(reg.trimestre)}&select=divisao_id,bloqueado_secretaria`
+    ) || [];
+    if (totais.some(t => t.bloqueado_secretaria === true)) {
+      throw new Error('Nota bloqueada pela secretaria: consolidação não sobrescreve registro bloqueado.');
+    }
+  }
+  if (reg.divisao_id != null && reg.turma_disciplina_id != null && reg.trimestre != null) {
+    const existentes = await api(
+      `notas_confirmadas?aluno_id=eq.${encodeURIComponent(reg.aluno_id)}&turma_disciplina_id=eq.${encodeURIComponent(reg.turma_disciplina_id)}&trimestre=eq.${encodeURIComponent(reg.trimestre)}&select=id,divisao_id`
+    ) || [];
+    const colisao = existentes.find(e => e.divisao_id != null && String(e.divisao_id) !== String(reg.divisao_id));
+    if (colisao) {
+      throw new Error('Colisão de divisões com a mesma ordem: já existe nota oficial de outra divisão neste trimestre. Nada foi gravado.');
+    }
+  }
+}
 async function _gravarNotasConfirmadas(registros) {
+  const lista0 = Array.isArray(registros) ? registros : [registros];
+  const chaves = [...new Set(lista0.map(_chaveConsolidacao))].sort();
+  const executar = async () => {
+    for (const reg of lista0) await _validarConsolidacao(reg);
+    return _gravarNotasConfirmadasInterno(lista0);
+  };
+  let anterior = Promise.resolve();
+  chaves.forEach(c => { anterior = Promise.all([anterior, _consolidacaoFilas.get(c) || Promise.resolve()]); });
+  const atual = anterior.then(executar, executar);
+  chaves.forEach(c => _consolidacaoFilas.set(c, atual.catch(() => {})));
+  return atual;
+}
+async function _gravarNotasConfirmadasInterno(registros) {
   const lista = Array.isArray(registros) ? registros : [registros];
   const comChave = lista.filter(r => r.turma_disciplina_id != null && r.divisao_id != null);
   const semChave = lista.filter(r => r.turma_disciplina_id == null || r.divisao_id == null);
@@ -180,8 +219,14 @@ async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) 
       return;
     }
 
-    // O SIDED+ é a fonte de verdade do total pedagógico. O sinalizador
-    // `bloqueado_secretaria` do SIPRO não impede a atualização do SIDED+.
+    // bloqueado_secretaria é respeitado: total travado não é sobrescrito.
+    const totalAtual = await api(
+      `totais_disciplina_trimestre?aluno_id=eq.${encodeURIComponent(alunoId)}&turma_disciplina_id=eq.${encodeURIComponent(turmaDisciplinaId)}&trimestre=eq.${encodeURIComponent(trimestre)}&select=bloqueado_secretaria`
+    ) || [];
+    if (totalAtual.some(t => t.bloqueado_secretaria === true)) {
+      console.warn('[sincronizarTotalTrimestre] Total bloqueado pela secretaria; não sobrescrito.');
+      return;
+    }
 
     // Avaliações NORMAIS desse turma_disciplina_id/divisão. A avaliação de
     // recuperação e a "nota final" consolidada não entram na soma de

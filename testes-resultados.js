@@ -1,0 +1,13 @@
+const { classificarD, situacaoSL } = require('./resultados.js');
+let ok = 0; const t = (n, c) => { console.log((c ? 'OK  ' : 'FALHOU ') + n); if (c) ok++; };
+t('acima APV', classificarD({ notaOficial: 80 }).d === 'APV');
+t('igual APV', classificarD({ notaOficial: 65 }).d === 'APV');
+t('abaixo sem recuperação pendente', classificarD({ notaOficial: 50 }).d === null);
+t('recuperação pendente REC', classificarD({ notaOficial: 50, recuperacao: { situacao: 'pendente' } }).d === 'REC');
+t('recuperação concluída APV', classificarD({ notaOficial: 50, recuperacao: { situacao: 'concluida', nota_recuperacao: 70 } }).d === 'APV');
+t('recuperação concluída REP', classificarD({ notaOficial: 50, recuperacao: { situacao: 'concluida', nota_recuperacao: 60 } }).d === 'REP');
+t('cancelada pendente', classificarD({ notaOficial: 50, recuperacao: { situacao: 'cancelada' } }).d === null);
+t('sem nota pendente', classificarD({ notaOficial: null }).d === null);
+t('SL ativa', situacaoSL({ situacao: 'Ativa' }) === 'ATIVA');
+t('SL encerrada', situacaoSL({ situacao: 'Encerrada' }) === 'ENCERRADA');
+console.log(ok + '/10 testes OK'); process.exit(ok === 10 ? 0 : 1);
