@@ -123,6 +123,7 @@ function _divisoesNormalizar(vinculo) {
     nome: cadastro.nome || null,
     tipo: cadastro.tipo || null,
     valor: _divisoesNumero(vinculo.valor_divisao),
+    mediaMinima: _divisoesNumero(vinculo.media_minima),
     tipoLancamento: vinculo.tipo_lancamento || null,
     formula: vinculo.formula_calculo || null,
     dataIni: vigencia.dataIni,
@@ -147,7 +148,7 @@ function _divisoesOrdenar(lista) {
 }
 
 async function _divisoesLerVinculos(parametroId) {
-  const CAMPOS = 'parametro_id,divisao_id,ordem_divisao,valor_divisao,tipo_lancamento,formula_calculo,data_inicio,data_fim';
+  const CAMPOS = 'parametro_id,divisao_id,ordem_divisao,valor_divisao,media_minima,tipo_lancamento,formula_calculo,data_inicio,data_fim';
 
   // Uma única leitura: o vínculo já traz o cadastro da divisão (nome, tipo, flags).
   try {
@@ -208,6 +209,13 @@ async function divisoesCarregarContexto(escolaId, periodoLetivoId, opts = {}) {
       return [];
     }
 
+    let mediaMinimaAnual = null;
+    try {
+      const parametros = await api(`parametros?id=eq.${parametroId}&select=media_minima_anual&limit=1`) || [];
+      mediaMinimaAnual = _divisoesNumero(parametros[0]?.media_minima_anual);
+    } catch (e) {
+      _divisoesAviso('media-anual-' + chave, `não foi possível ler parametros.media_minima_anual (${e.message}); média anual indisponível, nenhum valor inventado.`);
+    }
     let divisoes = [];
     try {
       const vinculos = await _divisoesLerVinculos(parametroId);
@@ -221,7 +229,7 @@ async function divisoesCarregarContexto(escolaId, periodoLetivoId, opts = {}) {
         `o parâmetro ${parametroId} não possui divisões cadastradas em parametro_divisoes.`);
     }
 
-    _divisoesContextos.set(chave, { parametroId, divisoes });
+    _divisoesContextos.set(chave, { parametroId, divisoes, mediaMinimaAnual });
     return divisoes;
   })().finally(() => _divisoesEmVoo.delete(chave));
 
@@ -446,16 +454,29 @@ function divisaoValor(div) {
   return div?.valor ?? null;
 }
 
-// Média mínima vem exclusivamente da configuração da divisão (SIREDE). O
-// contrato atual lido por este módulo (parametro_divisoes + divisoes) não traz
-// esse campo; enquanto o SIREDE não o expuser, devolve null e as telas que
-// dependem dele informam a ausência. NÃO derivar de percentual do valor da
-// divisão. Quando o campo existir, basta preencher `div.mediaMinima` em
-// _divisoesNormalizar.
+// Média mínima vem exclusivamente de parametro_divisoes.media_minima,
+// lida pela cadeia matriz -> parâmetro -> parametro_divisoes. Sem
+// configuração devolve null; nenhum percentual/valor é derivado.
 function divisaoMediaMinima(div) {
   if (!div) return null;
   const v = div.mediaMinima;
   return (v == null || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
+}
+
+// Média mínima anual de parametros.media_minima_anual do parâmetro da
+// escola/período. Sem configuração devolve null, sem fallback.
+function mediaMinimaAnualDoContexto(escolaId, periodoLetivoId) {
+  const v = _divisoesContextos.get(_divisoesChave(escolaId, periodoLetivoId))?.mediaMinimaAnual;
+  return (v == null || !Number.isFinite(Number(v))) ? null : Number(v);
+}
+function mediaMinimaAnualTurmaAtiva() {
+  const turma = (typeof turmaAtiva !== 'undefined') ? turmaAtiva : null;
+  return turma ? mediaMinimaAnualDoContexto(turma.escola_id, turma.periodo_letivo_id) : null;
+}
+// Divisão de recuperação final pela flag, com valor/média configurados.
+function divisaoRecuperacaoFinal(divisoes) {
+  const lista = (divisoes && divisoes.length) ? divisoes : divisoesTurmaAtiva();
+  return lista.find(d => divisaoEhRecuperacao(d)) || null;
 }
 
 // Mensagem padrão quando uma tela precisa da média mínima e ela não existe.
