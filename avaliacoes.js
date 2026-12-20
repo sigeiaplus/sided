@@ -56,22 +56,15 @@ function _resultadoComRecuperacao(base, linhasRecuperacao) {
   return divisaoResultadoComRecuperacao(base, r.nota, r.paralela) ?? base;
 }
 
-// Média mínima da RECUPERAÇÃO. O SIREDE (divisaoMediaMinima) sempre vence.
-// PROVISÓRIO (autorizado em 08/12/2026): enquanto o SIREDE não expõe a média
-// mínima, a recuperação usa 60% do valor da divisão (sem aviso na tela). Vale
-// só para a recuperação; divisaoMediaMinima e os demais módulos não mudam.
-// REMOVER quando o campo existir (preencher `mediaMinima` em divisoes.js).
-const REC_MEDIA_MINIMA_PROVISORIA_FATOR = 0.6;
+// Média mínima da RECUPERAÇÃO: exclusivamente a configurada em
+// parametro_divisoes.media_minima (divisaoMediaMinima). Sem configuração
+// devolve null e nenhum corte é inventado; inclusão manual continua.
 function _mediaMinimaRecuperacao(divisao) {
-  const configurada = divisaoMediaMinima(divisao);
-  if (configurada != null) return configurada;
-  const valor = divisaoValor(divisao);
-  if (valor == null) return null;
-  return valor * REC_MEDIA_MINIMA_PROVISORIA_FATOR; // sem aviso na tela (decisão do usuário)
+  return divisaoMediaMinima(divisao);
 }
 
-// Alunos elegíveis à recuperação: dependem da média mínima (SIREDE ou a
-// provisória acima). Sem nenhuma das duas, nenhum corte é inventado: avisa o
+// Alunos elegíveis à recuperação: dependem da média mínima configurada.
+// Sem configuração, nenhum corte é inventado: avisa o
 // usuário e não lista ninguém automaticamente (inclusão manual continua
 // disponível).
 function _alunosElegiveisRecuperacao(divisao, somaTri) {
