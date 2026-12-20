@@ -1,8 +1,12 @@
 // resultados.js — Etapa 5 (SIDED): D (APV/REC/REP) e SL (ATIVA/ENCERRADA).
-// Média configurável (referência atual 65, não fixa). Sem nota oficial não
+// Média obrigatoriamente configurada pelo parâmetro da escola. Sem nota oficial não
 // há resultado definitivo; abaixo da média sem recuperação prevista fica
 // pendente de decisão pedagógica, nunca REP automático.
-function classificarD({ notaOficial, mediaMinima = 65, recuperacao }) {
+function classificarD({ notaOficial, mediaMinima, recuperacao }) {
+  if (mediaMinima === null || mediaMinima === undefined || !Number.isFinite(Number(mediaMinima))) {
+    return { d: null, situacao: 'pendente', motivo: 'média mínima não configurada' };
+  }
+  mediaMinima = Number(mediaMinima);
   if (notaOficial === null || notaOficial === undefined || !Number.isFinite(Number(notaOficial))) {
     return { d: null, situacao: 'pendente', motivo: 'sem nota oficial consolidada' };
   }
