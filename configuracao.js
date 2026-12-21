@@ -2,7 +2,7 @@
 // Sem configuração válida não inventa valor: operação dependente é impedida.
 function resolverConfiguracao(configs,{redeId,anoLetivo}={}){
   const c=(configs||[]).find(x=>String(x.rede_id)===String(redeId)&&Number(x.ano_letivo)===Number(anoLetivo));
-  if(!c)return{ok:false,erro:'Configuração ausente para a rede e o ano letivo. Cadastre no SIREDE+.'};
+  if(!c)return{ok:false,erro:'Configuração ausente para a rede e o ano letivo. Cadastre no SIREDE.'};
   return{ok:true,config:c};
 }
 function duplicarConfiguracao(config,novoAno){

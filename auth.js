@@ -1,4 +1,4 @@
-const SIDED_URL_LOGIN='https://sidedplus.vercel.app/';
+const SIDED_URL_LOGIN='https://sidege.vercel.app/';
 function irParaLanding(){window.location.replace('./index.html');}
 let session=JSON.parse(sessionStorage.getItem('ded_user')||'null');
 window.__handoffPromise=(async()=>{
