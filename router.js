@@ -1,6 +1,6 @@
 // ============================================
 // ROUTER.JS - Sistema de Rotas com History API
-// SIDED+ Professor Dashboard
+// SIDEGE Professor Dashboard
 // ============================================
 
 // Função para abrir turma via turma_disciplina
@@ -300,7 +300,7 @@ function _executarVoltarDashboard() {
   const escola = profData.escolas?.nome || '';
   const codigo = profData.escolas?.codigo_escola ? `Código: ${profData.escolas.codigo_escola}` : '';
   atualizarCabecalho({ info: codigo, titulo: escola, detalhe: `Bem-vindo(a), ${(profData.nome || '').split(' ')[0]}!`, cor: 'var(--purple-dark)' });
-  atualizarHeaderMobile('SIDED+', escola, false, false);
+  atualizarHeaderMobile('SIDEGE', escola, false, false);
 }
 
 async function _executarAbrirPagina(pagina, opts = {}) {

@@ -81,7 +81,7 @@ function _criarLoadingEl() {
   el.innerHTML = `
     <div class="gl-card">
       <div class="gl-badge">
-        <img class="gl-logo" src="sided_logo.png" alt="SIDED" onerror="this.style.display='none'">
+        <img class="gl-logo" src="sided_logo.png" alt="SIDEGE" onerror="this.style.display='none'">
       </div>
       <div id="global-loading-msg" class="gl-msg">Carregando...</div>
       <div class="gl-bar"><span></span></div>

@@ -27,7 +27,7 @@ async function iniciarAplicacao() {
         <button class="btn-new" type="button" onclick="iniciarAplicacao()">Tentar novamente</button>
       </div>`;
     } else if (typeof mostrarErro === 'function') {
-      mostrarErro('Não foi possível carregar o SIDED+. Verifique sua conexão e tente novamente.');
+      mostrarErro('Não foi possível carregar o SIDEGE. Verifique sua conexão e tente novamente.');
     }
   } finally {
     _inicioEmAndamento = false;

@@ -78,7 +78,7 @@ function aplicarEscolaAtivaUI() {
     detalhe: `Bem-vindo(a), ${p.nome.split(' ')[0]}!`,
     cor: 'var(--purple-dark)'
   });
-  atualizarHeaderMobile('SIDED+', escolaAtiva?.nome || 'Sistema Inteligente de Diário Escolar Digital', false, false);
+  atualizarHeaderMobile('SIDEGE', escolaAtiva?.nome || 'Sistema Inteligente de Diário e Gestão Escolar', false, false);
 
   // Botão/label "Trocar escola" só aparece se o professor tiver mais de uma
   const temMultiplasEscolas = (p.escolasDisponiveis || []).length > 1;

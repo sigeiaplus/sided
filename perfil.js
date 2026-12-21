@@ -74,7 +74,7 @@ window.abrirPerfil = async function() {
           sessionStorage.setItem('prof_data', JSON.stringify(profData));
         }
       } catch(apiErr) {
-        console.error('SIDED+: erro ao buscar prof:', apiErr);
+        console.error('SIDEGE: erro ao buscar prof:', apiErr);
       } finally {
         if (typeof hideLoading === 'function') hideLoading();
       }
@@ -125,7 +125,7 @@ window.abrirPerfil = async function() {
     if(typeof abaPerfilSwitch === 'function') abaPerfilSwitch('dados');
 
   } catch(e) {
-    console.error('SIDED+: Erro ao abrir perfil:', e);
+    console.error('SIDEGE: Erro ao abrir perfil:', e);
   } finally {
     const modalP = document.getElementById('modal-perfil');
     if(modalP) {
