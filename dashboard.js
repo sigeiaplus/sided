@@ -2,7 +2,7 @@
 
 async function init() {
   aplicarPreferenciaSidebarDesktop();
-  const prof = await api(`professores?id_login=eq.${session.login}&select=id,nome,disciplina,escola_id,id_login,email,escolas(*)&limit=1`);
+  const prof = await api(`professores?id_login=eq.${session.login}&select=id,nome,disciplina,escola_id,id_login,escolas(*)&limit=1`);
   if (!prof || !prof[0]) { sair(); return; }
   const p = prof[0];
 
