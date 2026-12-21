@@ -1,5 +1,5 @@
 const SIDED_URL_LOGIN='https://sidedplus.vercel.app/';
-function irParaLogin(){window.location.replace('https://sigeiauth.vercel.app/acesso.html');}
+function irParaLanding(){window.location.replace('./index.html');}
 let session=JSON.parse(sessionStorage.getItem('ded_user')||'null');
 window.__handoffPromise=(async()=>{
  const params=new URLSearchParams(location.search);const codigo=params.get('handoff');
@@ -14,7 +14,7 @@ window.__handoffPromise=(async()=>{
   }catch(e){console.error('[handoff]',e);session=null;sessionStorage.removeItem('ded_user');}
   params.delete('handoff');history.replaceState({},'',location.pathname+(params.toString()?`?${params}`:''));
  }
- if(!session||!session.role||!['professor','admin'].includes(session.role)){window.__semSessao=true;irParaLogin();return false;}
+ if(!session||!session.role||!['professor','admin'].includes(session.role)){window.__semSessao=true;irParaLanding();return false;}
  return true;
 })();
-function sair(){sessionStorage.clear();irParaLogin();}
+function sair(){sessionStorage.clear();irParaLanding();}
