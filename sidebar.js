@@ -24,7 +24,7 @@ function aplicarPreferenciaSidebarDesktop() {
   if (btn) btn.title = hidden ? 'Mostrar menu lateral' : 'Ocultar menu lateral';
 }
 function atualizarHeaderMobile(titulo, sub, mostrarVoltar, mostrarHome) {
-  document.getElementById('mh-title').textContent = titulo || 'SIDED+';
+  document.getElementById('mh-title').textContent = titulo || 'SIDEGE';
   document.getElementById('mh-sub').textContent = sub || '';
   document.getElementById('btn-voltar-mh').style.display = mostrarVoltar ? 'flex' : 'none';
   document.getElementById('btn-home-mh').style.display = mostrarHome ? 'flex' : 'none';

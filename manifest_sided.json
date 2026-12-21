@@ -1,6 +1,6 @@
 {
-  "name": "SIDED+ — Sistema Inteligente de Diário Escolar Digital",
-  "short_name": "SIDED+",
+  "name": "SIDEGE — Sistema Inteligente de Diário e Gestão Escolar",
+  "short_name": "SIDEGE",
   "description": "Portal do Professor e Diretor",
   "start_url": "./professor_dashboard.html",
   "scope": "./",

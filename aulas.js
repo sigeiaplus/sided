@@ -1,4 +1,4 @@
-// SIDED+ — Aula listagem, filtros, layout e seleção
+// SIDEGE — Aula listagem, filtros, layout e seleção
 
 // Filtros ativos nas aulas
 let aulasTriFiltro = 'todos';
@@ -1789,7 +1789,7 @@ async function exportarAulasPDF(lista, nomeArquivo) {
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
-    doc.text('SIDED+ — Exportação de Aulas', margemX, y);
+    doc.text('SIDEGE — Exportação de Aulas', margemX, y);
     y += 7;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);

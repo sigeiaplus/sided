@@ -2,8 +2,9 @@
 let _inicioEmAndamento = false;
 
 async function iniciarAplicacao() {
-  // Sem sessão válida o auth.js já redirecionou para o login: não inicializa nada
+  // Sem sessão válida o auth.js já redirecionou para a landing: não inicializa nada
   // (init() leria session.login de uma sessão nula e a tela ficaria presa carregando).
+  if (window.__handoffPromise && !(await window.__handoffPromise)) return;
   if (window.__semSessao) return;
   if (_inicioEmAndamento) return;
   _inicioEmAndamento = true;
@@ -26,7 +27,7 @@ async function iniciarAplicacao() {
         <button class="btn-new" type="button" onclick="iniciarAplicacao()">Tentar novamente</button>
       </div>`;
     } else if (typeof mostrarErro === 'function') {
-      mostrarErro('Não foi possível carregar o SIDED+. Verifique sua conexão e tente novamente.');
+      mostrarErro('Não foi possível carregar o SIDEGE. Verifique sua conexão e tente novamente.');
     }
   } finally {
     _inicioEmAndamento = false;

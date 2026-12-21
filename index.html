@@ -1,907 +1,426 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="theme-color" content="#0B1B4D"/>
-  <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <meta name="apple-mobile-web-app-title" content="SIDED+"/>
-  <meta name="description" content="SIDED+ — Diário Escolar Digital. Acesse com seu e-mail, login ou CPF."/>
-  <link rel="icon" type="image/png" href="sided_logo.png"/>
-  <link rel="apple-touch-icon" href="sided_logo.png"/>
-  <link rel="manifest" href="manifest.json"/>
-  <title>SIDED+ — Acesso</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400;1,700&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B1B4D">
+<meta name="description" content="SIDEGE — Diário e Gestão Escolar. Turmas, chamada, avaliações, notas, frequência e relatórios do professor em um só lugar.">
+<link rel="icon" type="image/png" href="sided_logo.png">
+<title>SIDEGE — Diário e Gestão Escolar</title>
+<style>
+:root{
+  --navy:#0B1B4D;
+  --navy-2:#10266B;
+  --blue:#1D4ED8;
+  --blue-2:#2563EB;
+  --blue-soft:#DBEAFE;
+  --bg:#F1F5FB;
+  --surface:#FFFFFF;
+  --ink:#0F172A;
+  --muted:#475569;
+  --line:#CBD5E1;
+  --gold:#D97706;
+  --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+img{max-width:100%;display:block}
+a{text-decoration:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:4px}
 
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* ---------- Barra institucional ---------- */
+.govbar{
+  background:var(--navy);
+  color:#FFFFFF;
+  font-size:13px;
+  letter-spacing:.02em;
+}
+.govbar-inner{
+  max-width:1180px;margin:0 auto;padding:8px 24px;
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.govbar strong{font-weight:700}
+.govbar span{color:var(--blue-soft)}
 
-    :root {
-      --navy: #0B1B4D;
-      --primary: #2563EB;
-      --primary-dark: #1E40AF;
-      --primary-light: #60A5FA;
-      --sky: #DBEAFE;
-      --text: #0F172A;
-      --muted: #64748B;
-      --line: #E2E8F0;
-      --soft: #F5F8FF;
-      --success: #22C55E;
-    }
+/* ---------- Cabeçalho ---------- */
+header{
+  background:var(--surface);
+  border-bottom:4px solid var(--blue);
+  position:sticky;top:0;z-index:10;
+}
+.header-inner{
+  max-width:1180px;margin:0 auto;padding:14px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+}
+.brand{display:flex;align-items:center;gap:14px;color:var(--ink)}
+.brand img{width:52px;height:52px;object-fit:cover;border-radius:12px;background:var(--navy)}
+.brand-name{font-size:30px;font-weight:900;letter-spacing:-1px;color:var(--blue);line-height:1}
+.brand-name b{color:var(--navy)}
+.brand-sub{font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+nav{display:flex;align-items:center;gap:28px}
+nav a.link{color:var(--navy);font-weight:600;font-size:15px;padding:6px 2px;border-bottom:3px solid var(--surface);transition:border-color .2s ease,color .2s ease}
+nav a.link:hover{color:var(--blue);border-bottom-color:var(--gold)}
 
-    html, body { min-height: 100%; }
+/* ---------- Botões ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:10px;
+  background:var(--navy);color:#FFFFFF;
+  font-weight:800;letter-spacing:.05em;font-size:15px;
+  padding:15px 26px;border-radius:10px;border:2px solid var(--navy);
+  transition:background .2s ease,transform .2s ease;
+}
+.btn:hover{background:var(--blue);border-color:var(--blue);transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.btn.small{padding:11px 20px;font-size:14px}
+.btn.light{background:#FFFFFF;color:var(--navy);border-color:#FFFFFF}
+.btn.light:hover{background:var(--blue-soft);border-color:var(--blue-soft)}
 
-    body {
-      font-family: 'DM Sans', sans-serif;
-      color: var(--text);
-      background: #fff;
-      display: grid;
-      grid-template-columns: 1.1fr 1fr;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
+/* ---------- Hero ---------- */
+.hero{background:var(--navy);color:#FFFFFF}
+.hero-inner{
+  max-width:1180px;margin:0 auto;padding:72px 24px 80px;
+  display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;
+}
+.eyebrow{
+  display:inline-block;background:var(--navy-2);color:var(--blue-soft);
+  border:1px solid var(--blue);border-radius:999px;
+  font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:7px 16px;margin-bottom:24px;
+}
+.hero h1{font-size:clamp(34px,4.6vw,54px);line-height:1.12;font-weight:900;letter-spacing:-1px}
+.hero h1 .plus{color:#93C5FD}
+.hero p.lead{margin-top:22px;font-size:19px;line-height:1.65;color:#E0E7FF;max-width:560px}
+.hero-actions{margin-top:38px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.hero-note{margin-top:22px;font-size:14px;color:#BFDBFE;display:flex;align-items:center;gap:9px}
+.hero-note svg{flex:none}
 
-    /* ═════════ PAINEL ESQUERDO ═════════ */
-    .brand {
-      position: relative;
-      overflow: hidden;
-      color: #fff;
-      background: linear-gradient(150deg, #081338 0%, #1E3A8A 45%, #2563EB 100%);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 48px 64px;
-      isolation: isolate;
-    }
+/* Painel ilustrativo do diário */
+.panel{
+  background:var(--surface);color:var(--ink);
+  border-radius:18px;border-top:8px solid var(--gold);
+  padding:30px 30px 12px;
+}
+.panel-head{display:flex;align-items:center;gap:14px;padding-bottom:18px;border-bottom:2px solid var(--bg)}
+.panel-head img{width:46px;height:46px;object-fit:cover;border-radius:10px;background:var(--navy)}
+.panel-head strong{font-size:19px;color:var(--navy);display:block;line-height:1.25}
+.panel-head span{font-size:14px;color:var(--muted)}
+.panel ul{list-style:none}
+.panel li{
+  display:flex;align-items:center;gap:15px;
+  padding:16px 2px;border-bottom:1px solid var(--bg);
+  font-weight:600;color:var(--navy);font-size:16px;
+}
+.panel li:last-child{border-bottom:none}
+.panel .ic{
+  flex:none;width:42px;height:42px;border-radius:11px;
+  background:var(--blue-soft);color:var(--blue);
+  display:grid;place-items:center;
+}
+.panel li small{margin-left:auto;color:var(--muted);font-weight:600;font-size:13px;text-align:right}
 
-    .brand::before {
-      content: '';
-      position: absolute; inset: 0;
-      background-image: radial-gradient(circle, rgba(255,255,255,0.18) 1px, transparent 1px);
-      background-size: 34px 34px;
-      mask-image: radial-gradient(ellipse 80% 70% at 30% 40%, #000 20%, transparent 80%);
-      -webkit-mask-image: radial-gradient(ellipse 80% 70% at 30% 40%, #000 20%, transparent 80%);
-      z-index: -1;
-    }
+/* ---------- Seções ---------- */
+section.block{max-width:1180px;margin:0 auto;padding:76px 24px 8px}
+.section-head{max-width:720px;margin-bottom:40px}
+.section-head .kicker{color:var(--blue);font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:13px}
+.section-head h2{font-size:clamp(27px,3.4vw,38px);color:var(--navy);line-height:1.2;margin-top:10px;letter-spacing:-.5px}
+.section-head p{margin-top:14px;color:var(--muted);font-size:17px}
 
-    .orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(70px);
-      z-index: -1;
-      animation: drift 14s ease-in-out infinite alternate;
-    }
-    .orb.o1 { width: 420px; height: 420px; background: rgba(96,165,250,0.55); top: -120px; right: -120px; }
-    .orb.o2 { width: 360px; height: 360px; background: rgba(37,99,235,0.7); bottom: -140px; left: -100px; animation-delay: -6s; }
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--blue);
+  border-radius:var(--radius);padding:30px 28px;
+  transition:transform .25s ease,border-color .25s ease;
+}
+.card:hover{transform:translateY(-5px);border-top-color:var(--gold)}
+.card .ic{
+  width:54px;height:54px;border-radius:14px;background:var(--navy);color:#FFFFFF;
+  display:grid;place-items:center;margin-bottom:20px;
+}
+.card h3{font-size:20px;color:var(--navy);margin-bottom:10px}
+.card p{color:var(--muted);font-size:15.5px}
 
-    .ring {
-      position: absolute;
-      border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.12);
-      z-index: -1;
-    }
-    .ring.r1 { width: 640px; height: 640px; right: -240px; top: 18%; }
-    .ring.r2 { width: 420px; height: 420px; right: -120px; top: 28%; }
+/* ---------- Como acessar ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;counter-reset:passo}
+.step{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:30px 28px;position:relative;
+}
+.step::before{
+  counter-increment:passo;content:counter(passo);
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  background:var(--blue);color:#FFFFFF;font-weight:900;font-size:19px;margin-bottom:18px;
+}
+.step h3{font-size:19px;color:var(--navy);margin-bottom:9px}
+.step p{color:var(--muted);font-size:15.5px}
 
-    @keyframes drift {
-      from { transform: translate(0,0) scale(1); }
-      to { transform: translate(40px,-30px) scale(1.12); }
-    }
+/* ---------- Faixa de acesso ---------- */
+.cta{max-width:1180px;margin:76px auto 0;padding:0 24px 84px}
+.cta-inner{
+  background:var(--navy-2);color:#FFFFFF;border-radius:20px;
+  padding:52px 48px;display:flex;align-items:center;justify-content:space-between;gap:36px;flex-wrap:wrap;
+  border-left:10px solid var(--gold);
+}
+.cta h2{font-size:clamp(25px,3vw,34px);line-height:1.25;letter-spacing:-.5px}
+.cta p{margin-top:12px;color:#DBEAFE;font-size:16.5px;max-width:600px}
 
-    .brand-top {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      animation: fadeUp 0.7s ease both;
-    }
+/* ---------- Rodapé ---------- */
+footer{background:var(--navy);color:#DBEAFE}
+.footer-inner{
+  max-width:1180px;margin:0 auto;padding:52px 24px 34px;
+  display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:44px;
+}
+footer .brand-name{color:#FFFFFF}
+footer .brand-name b{color:#93C5FD}
+footer p{font-size:15px;margin-top:14px;max-width:380px}
+footer h4{color:#FFFFFF;font-size:15px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:16px}
+footer ul{list-style:none}
+footer li{margin-bottom:10px}
+footer a{color:#DBEAFE;font-size:15px;transition:color .2s ease}
+footer a:hover{color:#FFFFFF;text-decoration:underline}
+.footer-bottom{border-top:1px solid var(--navy-2)}
+.footer-bottom-inner{
+  max-width:1180px;margin:0 auto;padding:20px 24px;
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:#93C5FD;
+}
 
-    .brand-top img {
-      width: 46px; height: 46px;
-      border-radius: 13px;
-      object-fit: cover;
-      border: 1px solid rgba(255,255,255,0.3);
-      background: rgba(255,255,255,0.1);
-    }
+/* ---------- Animações suaves ---------- */
+.reveal{transform:translateY(22px);transition:transform .6s ease}
+.reveal.visible{transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .reveal{transform:none;transition:none}
+  .btn,.card,nav a.link,footer a{transition:none}
+  .btn:hover,.card:hover{transform:none}
+}
 
-    .brand-name {
-      font-family: 'Space Mono', monospace;
-      font-weight: 700;
-      font-size: 20px;
-      letter-spacing: 1px;
-    }
-    .brand-name span { color: var(--primary-light); }
-
-    .brand-tag {
-      font-size: 11px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: rgba(255,255,255,0.6);
-      margin-top: 2px;
-    }
-
-    .brand-mid { max-width: 560px; }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-family: 'Space Mono', monospace;
-      font-size: 11px;
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      color: var(--primary-light);
-      margin-bottom: 22px;
-      animation: fadeUp 0.7s 0.1s ease both;
-    }
-
-    .eyebrow i {
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 0 0 rgba(34,197,94,0.6);
-      animation: pulse 1.8s infinite;
-    }
-
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(34,197,94,0.55); }
-      70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
-      100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
-    }
-
-    .headline {
-      font-family: 'Playfair Display', serif;
-      font-weight: 900;
-      font-size: clamp(40px, 4.6vw, 68px);
-      line-height: 1.04;
-      margin-bottom: 18px;
-      animation: fadeUp 0.7s 0.2s ease both;
-    }
-    .headline em { font-style: italic; color: var(--primary-light); }
-    .headline small {
-      display: block;
-      font-weight: 400;
-      font-style: italic;
-      font-size: 0.62em;
-      color: rgba(255,255,255,0.55);
-      margin-top: 6px;
-    }
-
-    .lead {
-      font-size: 16px;
-      line-height: 1.75;
-      color: rgba(255,255,255,0.72);
-      max-width: 440px;
-      animation: fadeUp 0.7s 0.3s ease both;
-    }
-
-    /* Cards flutuantes de ilustração */
-    .mock {
-      position: relative;
-      height: 250px;
-      margin-top: 44px;
-      animation: fadeUp 0.9s 0.45s ease both;
-    }
-
-    .glass {
-      position: absolute;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.22);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-radius: 18px;
-      box-shadow: 0 20px 50px rgba(2,8,40,0.35);
-      animation: float 7s ease-in-out infinite;
-    }
-
-    .glass.g1 { left: 0; top: 0; width: 290px; padding: 18px 20px; }
-    .glass.g2 { left: 250px; top: 62px; width: 210px; padding: 16px 18px; animation-delay: -2.5s; }
-    .glass.g3 { left: 70px; top: 176px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; animation-delay: -4.5s; border-radius: 100px; }
-
-    @keyframes float {
-      0%,100% { transform: translateY(0); }
-      50% { transform: translateY(-12px); }
-    }
-
-    .g-title {
-      font-size: 11px;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      color: rgba(255,255,255,0.6);
-      font-family: 'Space Mono', monospace;
-      margin-bottom: 14px;
-    }
-
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      padding: 6px 0;
-    }
-
-    .avatar {
-      width: 26px; height: 26px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #93C5FD, #3B82F6);
-      display: grid; place-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: #0B1B4D;
-      flex-shrink: 0;
-    }
-
-    .chk {
-      margin-left: auto;
-      width: 20px; height: 20px;
-      border-radius: 50%;
-      background: rgba(34,197,94,0.95);
-      display: grid; place-items: center;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .chk.off { background: rgba(255,255,255,0.18); color: transparent; }
-
-    .big-num {
-      font-family: 'Playfair Display', serif;
-      font-size: 40px;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    .bars {
-      display: flex;
-      align-items: flex-end;
-      gap: 6px;
-      height: 44px;
-      margin-top: 14px;
-    }
-    .bars b {
-      flex: 1;
-      border-radius: 4px 4px 0 0;
-      background: linear-gradient(180deg, #BFDBFE, #3B82F6);
-      transform-origin: bottom;
-      animation: grow 1.2s 0.8s ease both;
-    }
-    @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-
-    .dot-ok {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: var(--success);
-    }
-    .glass.g3 span { font-size: 13px; font-weight: 600; }
-
-    .brand-bottom {
-      font-size: 12px;
-      color: rgba(255,255,255,0.45);
-      letter-spacing: 0.5px;
-    }
-
-    /* ═════════ PAINEL DO FORMULÁRIO ═════════ */
-    .panel {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 48px 32px;
-      background:
-        radial-gradient(600px 400px at 100% 0%, rgba(219,234,254,0.7), transparent 70%),
-        #fff;
-    }
-
-    .form-wrap {
-      width: 100%;
-      max-width: 400px;
-      animation: fadeUp 0.7s 0.15s ease both;
-    }
-
-    .mobile-logo { display: none; }
-
-    .welcome {
-      font-family: 'Playfair Display', serif;
-      font-size: 38px;
-      font-weight: 700;
-      line-height: 1.1;
-      margin-bottom: 8px;
-    }
-    .welcome em { font-style: italic; color: var(--primary); }
-
-    .welcome-sub {
-      font-size: 15px;
-      color: var(--muted);
-      margin-bottom: 34px;
-    }
-
-    .error-msg {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      background: #FEF2F2;
-      border: 1px solid #FECACA;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 13px;
-      font-weight: 500;
-      color: #B91C1C;
-      margin-bottom: 18px;
-    }
-    .error-msg.show { display: flex; animation: shake 0.4s ease; }
-    .error-msg svg { flex-shrink: 0; }
-
-    @keyframes shake {
-      0%,100% { transform: translateX(0); }
-      20%,60% { transform: translateX(-6px); }
-      40%,80% { transform: translateX(6px); }
-    }
-
-    .field { margin-bottom: 20px; }
-
-    .field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.4px;
-      color: #334155;
-      margin-bottom: 8px;
-    }
-
-    .control {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .control .ico {
-      position: absolute;
-      left: 16px;
-      color: #94A3B8;
-      display: flex;
-      pointer-events: none;
-      transition: color 0.2s;
-    }
-
-    .control input {
-      width: 100%;
-      height: 54px;
-      padding: 0 16px 0 48px;
-      background: var(--soft);
-      border: 1.5px solid transparent;
-      border-radius: 14px;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 15px;
-      color: var(--text);
-      outline: none;
-      transition: all 0.2s;
-    }
-
-    .control input::placeholder { color: #94A3B8; }
-    .control input:hover { background: #EEF4FF; }
-
-    .control input:focus {
-      background: #fff;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 4px rgba(37,99,235,0.14);
-    }
-    .control:focus-within .ico { color: var(--primary); }
-
-    .eye-btn {
-      position: absolute;
-      right: 8px;
-      width: 38px; height: 38px;
-      background: none;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      color: #94A3B8;
-      display: grid; place-items: center;
-      transition: all 0.2s;
-    }
-    .eye-btn:hover { color: var(--primary); background: var(--sky); }
-
-    .btn-login {
-      width: 100%;
-      height: 56px;
-      margin-top: 10px;
-      background: linear-gradient(135deg, #2563EB, #1E40AF);
-      border: none;
-      border-radius: 14px;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 16px;
-      font-weight: 700;
-      color: #fff;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      box-shadow: 0 12px 28px rgba(37,99,235,0.35);
-      transition: all 0.25s ease;
-    }
-    .btn-login:hover { transform: translateY(-2px); box-shadow: 0 16px 34px rgba(37,99,235,0.45); }
-    .btn-login:active { transform: translateY(0); }
-    .btn-login:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
-    .btn-login .arrow { transition: transform 0.25s; }
-    .btn-login:hover .arrow { transform: translateX(4px); }
-
-    .spinner {
-      width: 18px; height: 18px;
-      border: 2.5px solid rgba(255,255,255,0.35);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-      display: none;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin: 26px 0 22px;
-    }
-    .divider::before, .divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--line);
-    }
-    .divider span {
-      font-size: 12px;
-      color: var(--muted);
-      letter-spacing: 1px;
-      text-transform: uppercase;
-    }
-
-    .alt-row { display: flex; gap: 12px; }
-
-    .alt-btn {
-      flex: 1;
-      height: 52px;
-      background: #fff;
-      border: 1.5px solid var(--line);
-      border-radius: 14px;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      transition: all 0.2s;
-    }
-    .alt-btn:hover {
-      border-color: var(--primary-light);
-      background: var(--soft);
-      transform: translateY(-1px);
-    }
-    .alt-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-    .alt-btn svg { width: 20px; height: 20px; }
-
-    #btn-passkey { display: none; }
-
-    .secure {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 28px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(22px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* ═════════ RESPONSIVO ═════════ */
-    @media (max-width: 1100px) {
-      .brand { padding: 40px 40px; }
-      .mock { transform: scale(0.88); transform-origin: left top; }
-    }
-
-    @media (max-width: 900px) {
-      body { grid-template-columns: 1fr; }
-
-      .brand {
-        padding: 36px 28px 90px;
-        min-height: 0;
-        gap: 24px;
-      }
-      .brand-mid .lead, .mock, .brand-bottom, .ring { display: none; }
-      .headline { font-size: 38px; margin-bottom: 0; }
-      .eyebrow { margin-bottom: 14px; }
-
-      .panel {
-        margin-top: -56px;
-        background: #fff;
-        border-radius: 32px 32px 0 0;
-        padding: 36px 24px 40px;
-        position: relative;
-        justify-content: flex-start;
-        flex: 1;
-      }
-      .welcome { font-size: 30px; }
-      .welcome-sub { margin-bottom: 26px; }
-    }
-
-    @media (max-width: 380px) {
-      .alt-row { flex-direction: column; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
-    }
-  </style>
+/* ---------- Responsivo ---------- */
+@media (max-width:960px){
+  .hero-inner{grid-template-columns:1fr;gap:44px;padding:54px 24px 64px}
+  .cards,.steps{grid-template-columns:repeat(2,1fr)}
+  .footer-inner{grid-template-columns:1fr 1fr}
+  nav a.link{display:none}
+}
+@media (max-width:600px){
+  .govbar-inner{justify-content:center;text-align:center}
+  .header-inner{padding:12px 16px}
+  .brand img{width:44px;height:44px}
+  .brand-name{font-size:25px}
+  .brand-sub{font-size:11px}
+  .btn.small{padding:10px 14px;font-size:13px}
+  .hero-inner{padding:44px 20px 56px}
+  .hero p.lead{font-size:17px}
+  .hero-actions .btn{width:100%;justify-content:center}
+  .panel{padding:24px 20px 6px}
+  .panel li small{display:none}
+  section.block{padding:56px 20px 4px}
+  .cards,.steps{grid-template-columns:1fr}
+  .cta{padding:0 20px 64px;margin-top:56px}
+  .cta-inner{padding:38px 26px}
+  .cta .btn{width:100%;justify-content:center}
+  .footer-inner{grid-template-columns:1fr;padding:44px 20px 28px;gap:34px}
+  .footer-bottom-inner{padding:18px 20px;justify-content:center;text-align:center}
+}
+</style>
 </head>
 <body>
 
-<!-- ═════════ PAINEL DA MARCA ═════════ -->
-<aside class="brand">
-  <div class="orb o1"></div>
-  <div class="orb o2"></div>
-  <div class="ring r1"></div>
-  <div class="ring r2"></div>
-
-  <div class="brand-top">
-    <img src="sided_logo.png" alt="SIDED+"/>
-    <div>
-      <div class="brand-name">SIDED<span>+</span></div>
-      <div class="brand-tag">Diário Escolar Digital</div>
-    </div>
+<div class="govbar">
+  <div class="govbar-inner">
+    <strong>SIDEGE · Diário e Gestão Escolar</strong>
+    <span>Acesso restrito a servidores autorizados</span>
   </div>
+</div>
 
-  <div class="brand-mid">
-    <div class="eyebrow"><i></i> Sistema online</div>
-    <h1 class="headline">
-      Seu diário,<br/><em>sua turma.</em>
-      <small>Sua liberdade.</small>
-    </h1>
-    <p class="lead">Chamadas, notas e planejamentos em um só lugar — rápido, simples e de qualquer dispositivo.</p>
+<header>
+  <div class="header-inner">
+    <a class="brand" href="#" aria-label="SIDEGE — página inicial">
+      <img src="sided_logo.png" alt="">
+      <span>
+        <span class="brand-name">SIDEGE</span><br>
+        <span class="brand-sub">Diário e Gestão Escolar</span>
+      </span>
+    </a>
+    <nav aria-label="Navegação principal">
+      <a class="link" href="#recursos">Recursos</a>
+      <a class="link" href="#como-acessar">Como acessar</a>
+      <a class="btn small" href="https://sigeiauth.vercel.app/acesso.html?sent=sided">ACESSAR O SISTEMA</a>
+    </nav>
+  </div>
+</header>
 
-    <div class="mock" aria-hidden="true">
-      <div class="glass g1">
-        <div class="g-title">Chamada · 3º Ano A</div>
-        <div class="row"><div class="avatar">A</div>Ana Beatriz<span class="chk">✓</span></div>
-        <div class="row"><div class="avatar">C</div>Carlos Eduardo<span class="chk">✓</span></div>
-        <div class="row"><div class="avatar">L</div>Letícia Souza<span class="chk off">✓</span></div>
-      </div>
-
-      <div class="glass g2">
-        <div class="g-title">Média da turma</div>
-        <div class="big-num">8,4</div>
-        <div class="bars">
-          <b style="height:45%"></b><b style="height:62%"></b><b style="height:55%"></b>
-          <b style="height:80%"></b><b style="height:70%"></b><b style="height:95%"></b>
+<main>
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-inner">
+      <div class="reveal">
+        <span class="eyebrow">Diário do professor</span>
+        <h1>O diário escolar digital da sua escola, em um só lugar<span class="plus">.</span></h1>
+        <p class="lead">O <strong>SIDEGE</strong> reúne turmas, chamada, avaliações, notas, frequência e relatórios para o professor registrar a rotina da sala de aula com segurança e agilidade.</p>
+        <div class="hero-actions">
+          <a class="btn light" href="https://sigeiauth.vercel.app/acesso.html?sent=sided">ACESSAR O SISTEMA
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
         </div>
+        <p class="hero-note">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          Entrada pelo portal de acesso SIGEIA, com CPF e senha.
+        </p>
       </div>
 
-      <div class="glass g3">
-        <span class="dot-ok"></span>
-        <span>Tudo sincronizado</span>
+      <div class="panel reveal" aria-label="Resumo do que o SIDEGE organiza">
+        <div class="panel-head">
+          <img src="sided_logo.png" alt="">
+          <div>
+            <strong>Diário e Gestão Escolar</strong>
+            <span>Registro completo da turma</span>
+          </div>
+        </div>
+        <ul>
+          <li><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Turmas e alunos<small>organizados</small></li>
+          <li><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>Chamada e frequência<small>dia a dia</small></li>
+          <li><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></span>Avaliações e notas<small>por trimestre</small></li>
+          <li><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span>Relatórios da turma<small>consolidados</small></li>
+        </ul>
       </div>
     </div>
   </div>
 
-  <div class="brand-bottom">© 2026 SIDED+ — Diário Escolar Digital</div>
-</aside>
-
-<!-- ═════════ PAINEL DO LOGIN ═════════ -->
-<main class="panel">
-  <div class="form-wrap">
-
-    <h2 class="welcome">Bem-vindo<br/><em>de volta</em></h2>
-    <p class="welcome-sub">Acesse com seu e-mail, login ou CPF.</p>
-
-    <div id="error-msg" class="error-msg" role="alert">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <span id="error-text"></span>
+  <!-- Recursos -->
+  <section class="block" id="recursos">
+    <div class="section-head reveal">
+      <span class="kicker">Recursos</span>
+      <h2>Tudo o que o professor registra, organizado por turma e disciplina</h2>
+      <p>Do primeiro dia de aula ao fechamento do trimestre, o SIDEGE acompanha o trabalho docente sem retrabalho.</p>
     </div>
+    <div class="cards">
+      <article class="card reveal">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <h3>Turmas e alunos</h3>
+        <p>Suas turmas e disciplinas reunidas em um painel único, com a lista de alunos sempre atualizada.</p>
+      </article>
+      <article class="card reveal">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg></span>
+        <h3>Chamada e frequência</h3>
+        <p>Registro de presença aula a aula, com o total de faltas de cada aluno calculado automaticamente.</p>
+      </article>
+      <article class="card reveal">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg></span>
+        <h3>Avaliações e notas</h3>
+        <p>Lançamento de avaliações e notas por trimestre, com somas e médias conferidas pelo sistema.</p>
+      </article>
+      <article class="card reveal">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <h3>Aulas e conteúdos</h3>
+        <p>Registro das aulas ministradas e dos conteúdos trabalhados, formando o histórico da turma.</p>
+      </article>
+      <article class="card reveal">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span>
+        <h3>Relatórios</h3>
+        <p>Visão consolidada de notas e frequência para acompanhar o desempenho e fechar o trimestre.</p>
+      </article>
+      <article class="card reveal">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+        <h3>Acesso seguro</h3>
+        <p>Entrada única pelo portal SIGEIA, com CPF e senha, somente para servidores autorizados.</p>
+      </article>
+    </div>
+  </section>
 
-    <div class="field">
-      <label for="inp-login">E-mail, login ou CPF</label>
-      <div class="control">
-        <span class="ico">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        </span>
-        <input id="inp-login" type="text" placeholder="Digite seu acesso" autocomplete="username" autocapitalize="none" oninput="mascaraLoginCpf(this)"/>
+  <!-- Como acessar -->
+  <section class="block" id="como-acessar">
+    <div class="section-head reveal">
+      <span class="kicker">Como acessar</span>
+      <h2>Entrada pelo portal SIGEIA</h2>
+      <p>O SIDEGE não tem login próprio: o acesso é feito pelo portal de autenticação, que reconhece o seu vínculo com a escola.</p>
+    </div>
+    <div class="steps">
+      <article class="step reveal">
+        <h3>Clique em acessar</h3>
+        <p>Use o botão “ACESSAR O SISTEMA” nesta página para ir ao portal de acesso SIGEIA.</p>
+      </article>
+      <article class="step reveal">
+        <h3>Informe CPF e senha</h3>
+        <p>Entre com o seu CPF e a senha cadastrada. Esqueceu a senha? Procure a secretaria escolar.</p>
+      </article>
+      <article class="step reveal">
+        <h3>Selecione o SIDEGE</h3>
+        <p>Escolha a escola e o portal SIDEGE para abrir o seu diário. Quem tem um só vínculo entra direto.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Chamada final -->
+  <div class="cta">
+    <div class="cta-inner reveal">
+      <div>
+        <h2>Pronto para abrir o seu diário?</h2>
+        <p>Acesse o SIDEGE pelo portal SIGEIA e continue o registro das suas turmas de onde parou.</p>
       </div>
+      <a class="btn light" href="https://sigeiauth.vercel.app/acesso.html?sent=sided">ACESSAR O SISTEMA
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
     </div>
-
-    <div class="field">
-      <label for="inp-senha">Senha</label>
-      <div class="control">
-        <span class="ico">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </span>
-        <input id="inp-senha" type="password" placeholder="••••••••" autocomplete="current-password" style="padding-right:52px"/>
-        <button class="eye-btn" id="eye-btn" onclick="toggleSenha()" type="button" aria-label="Mostrar ou ocultar senha">
-          <svg id="eye-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <button class="btn-login" id="btn-login" onclick="fazerLogin()">
-      <span class="spinner" id="spinner"></span>
-      <span id="btn-txt">Entrar</span>
-      <svg class="arrow" id="btn-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-    </button>
-
-    <div class="divider"><span>ou continue com</span></div>
-
-    <div class="alt-row">
-      <button class="alt-btn" id="btn-passkey" onclick="loginPasskey()" type="button">
-        🔑 Chave de acesso
-      </button>
-      <button class="alt-btn" onclick="loginGoogle()" type="button">
-        <svg viewBox="0 0 48 48">
-          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.35-8.16 2.35-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-        </svg>
-        Google
-      </button>
-    </div>
-
-    <div class="secure">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      Conexão segura e criptografada
-    </div>
-
   </div>
 </main>
 
+<footer>
+  <div class="footer-inner">
+    <div>
+      <span class="brand-name">SIDEGE</span>
+      <p>Diário e Gestão Escolar: turmas, chamada, avaliações, notas, frequência e relatórios do professor em um só lugar.</p>
+    </div>
+    <div>
+      <h4>Navegação</h4>
+      <ul>
+        <li><a href="#recursos">Recursos</a></li>
+        <li><a href="#como-acessar">Como acessar</a></li>
+        <li><a href="https://sigeiauth.vercel.app/acesso.html?sent=sided">Acessar o sistema</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Acesso</h4>
+      <ul>
+        <li>Entrada pelo portal SIGEIA</li>
+        <li>Login com CPF e senha</li>
+        <li>Redefinição de senha na secretaria escolar</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-bottom-inner">
+      <span>SIDEGE — Diário e Gestão Escolar</span>
+      <span>Acesso restrito a servidores autorizados.</span>
+    </div>
+  </div>
+</footer>
+
 <script>
-  // ═══ CONSTANTS ═══
-  const SB_URL = 'https://biocjxggjjfeqmpuysik.supabase.co';
-  const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJpb2NqeGdnampmZXFtcHV5c2lrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQxODUwOTQsImV4cCI6MjA4OTc2MTA5NH0.3bL3dKqiWGoHROE6vSzf-7Orp0GLcLpn4mHtUSwC0dU';
-  const DASH = 'dashboard.html';
-  const GOOGLE_CLIENT_ID = '809381065699-dm4ie2ob9kioi4nh1ureufkorcc77kck.apps.googleusercontent.com';
-
-  const ROTAS = {
-    professor: 'professor_dashboard.html',
-    professor_individual: 'professorindividual_dashboard.html',
-    diretor: 'diretor_dashboard.html',
-    especialista: 'diretor_dashboard.html',
-    admin: 'admin_dashboard.html',
-    secretaria: 'secretaria_dashboard.html',
-    aluno: 'aluno_dashboard.html',
-    representante: 'representante_dashboard.html'
-  };
-
-  let _supabase = null;
-  function getSupabase() {
-    if (!_supabase) _supabase = window.supabase.createClient(SB_URL, SB_KEY);
-    return _supabase;
+(function () {
+  var els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    els.forEach(function (el) { el.classList.add("visible"); });
+    return;
   }
-
-  // ═══ UI ═══
-  const EYE_ON = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
-  const EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
-
-  function toggleSenha() {
-    const inp = document.getElementById('inp-senha');
-    const mostrar = inp.type === 'password';
-    inp.type = mostrar ? 'text' : 'password';
-    document.getElementById('eye-svg').innerHTML = mostrar ? EYE_OFF : EYE_ON;
-  }
-
-  function mostrarErro(msg) {
-    const box = document.getElementById('error-msg');
-    document.getElementById('error-text').textContent = msg;
-    box.classList.remove('show');
-    void box.offsetWidth; // reinicia animação
-    box.classList.add('show');
-  }
-
-  function esconderErro() {
-    document.getElementById('error-msg').classList.remove('show');
-  }
-
-  // Máscara de CPF só quando o usuário digita apenas números
-  function mascaraLoginCpf(el) {
-    const raw = el.value;
-    if (!/^[0-9.\-]*$/.test(raw)) return; // login ou e-mail: não mexe
-    let v = raw.replace(/\D/g, '').slice(0, 11);
-    if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
-    else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3');
-    else if (v.length > 3) v = v.replace(/(\d{3})(\d{1,3})/, '$1.$2');
-    el.value = v;
-  }
-
-  // ═══ LOGIN ═══
-  async function fazerLogin() {
-    esconderErro();
-    const login = document.getElementById('inp-login').value.trim();
-    const senha = document.getElementById('inp-senha').value;
-    if (!login || !senha) { mostrarErro('Preencha login e senha.'); return; }
-
-    const btn = document.getElementById('btn-login');
-    const spinner = document.getElementById('spinner');
-    const arrow = document.getElementById('btn-arrow');
-    const txt = document.getElementById('btn-txt');
-    btn.disabled = true; spinner.style.display = 'block'; arrow.style.display = 'none'; txt.textContent = 'Entrando...';
-
-    try {
-      const res = await fetch(`${SB_URL}/rest/v1/rpc/buscar_usuario_login`, {
-        method: 'POST',
-        headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_login: login, p_senha: senha })
-      });
-      const text = await res.text();
-      if (!res.ok || !text || text === '[]') {
-        mostrarErro('Login ou senha incorretos.');
-        return;
-      }
-      const data = JSON.parse(text);
-      if (!Array.isArray(data) || data.length === 0) {
-        mostrarErro('Login ou senha incorretos.');
-        return;
-      }
-      const user = data[0];
-
-      // Se o usuário tem e-mail, tenta abrir sessão no Supabase Auth (sem bloquear o acesso)
-      if (user.email) {
-        try {
-          await getSupabase().auth.signInWithPassword({ email: user.email, password: senha });
-        } catch (e) { console.warn('[auth]', e); }
-      }
-
-      sessionStorage.setItem('ded_user', JSON.stringify(user));
-      await _pkOferecer(user);
-      window.location.href = ROTAS[user.role] || DASH;
-    } catch (e) {
-      console.error(e);
-      mostrarErro('Erro de conexão. Verifique sua internet.');
-    } finally {
-      btn.disabled = false; spinner.style.display = 'none'; arrow.style.display = ''; txt.textContent = 'Entrar';
-    }
-  }
-
-  // ═══ GOOGLE ═══
-  function loginGoogle() {
-    esconderErro();
-    if (!window.google?.accounts?.oauth2) {
-      mostrarErro('Login com Google indisponível no momento. Tente novamente.');
-      return;
-    }
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: 'openid email profile',
-      callback: async (response) => {
-        if (response.error) { mostrarErro('Erro ao autenticar com o Google.'); return; }
-        try {
-          const profile = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-            headers: { Authorization: `Bearer ${response.access_token}` }
-          })).json();
-          if (!profile.email) { mostrarErro('Não foi possível obter o e-mail do Google.'); return; }
-          const res = await fetch(`${SB_URL}/rest/v1/users?email=ilike.${encodeURIComponent(profile.email)}&select=id,login,role,nome,email,escola_id,escolas_ids`, {
-            headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` }
-          });
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
-            sessionStorage.setItem('ded_user', JSON.stringify(data[0]));
-            await _pkOferecer(data[0]);
-            window.location.href = ROTAS[data[0].role] || DASH;
-          } else {
-            mostrarErro('Conta não encontrada para este e-mail do Google.');
-          }
-        } catch (e) {
-          console.error(e);
-          mostrarErro('Erro ao obter dados do Google.');
-        }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("visible");
+        io.unobserve(entry.target);
       }
     });
-    client.requestAccessToken();
-  }
-
-  // ═══ PASSKEY (WebAuthn) ═══
-  const _PK_KEY = 'sided_passkey_cred';
-  const _PK_LABEL = '🔑 Chave de acesso';
-
-  function _pkDisponivel() {
-    return !!(window.PublicKeyCredential && navigator.credentials?.create);
-  }
-
-  function _b64ToBuffer(b64) {
-    const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(s, c => c.charCodeAt(0)).buffer;
-  }
-
-  function _bufferToB64(buf) {
-    return btoa(String.fromCharCode(...new Uint8Array(buf)))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-  }
-
-  async function _pkRegistrar(user) {
-    if (!_pkDisponivel()) return;
-    try {
-      const challenge = crypto.getRandomValues(new Uint8Array(32));
-      const cred = await navigator.credentials.create({
-        publicKey: {
-          challenge,
-          rp: { name: 'SIDED+', id: location.hostname },
-          user: {
-            id: new TextEncoder().encode(String(user.id)),
-            name: user.login || user.email || String(user.id),
-            displayName: user.nome || user.login || 'Usuário'
-          },
-          pubKeyCredParams: [
-            { type: 'public-key', alg: -7 },
-            { type: 'public-key', alg: -257 }
-          ],
-          authenticatorSelection: {
-            authenticatorAttachment: 'platform',
-            userVerification: 'required',
-            residentKey: 'preferred'
-          },
-          timeout: 60000
-        }
-      });
-      localStorage.setItem(_PK_KEY, JSON.stringify({
-        credId: _bufferToB64(cred.rawId),
-        user: { id: user.id, login: user.login, role: user.role, nome: user.nome, email: user.email }
-      }));
-    } catch (e) {
-      console.warn('[PASSKEY] Registro cancelado:', e.message);
-    }
-  }
-
-  async function _pkOferecer(user) {
-    if (!_pkDisponivel()) return;
-    if (localStorage.getItem(_PK_KEY)) return;
-    if (confirm('Deseja cadastrar uma chave de acesso (biometria/PIN) para entrar mais rápido na próxima vez?')) {
-      await _pkRegistrar(user);
-    }
-  }
-
-  async function loginPasskey() {
-    esconderErro();
-    if (!_pkDisponivel()) { mostrarErro('Este dispositivo não suporta chaves de acesso.'); return; }
-    const pkData = JSON.parse(localStorage.getItem(_PK_KEY) || 'null');
-    if (!pkData) { mostrarErro('Nenhuma chave de acesso cadastrada. Faça login com senha primeiro.'); return; }
-    const btn = document.getElementById('btn-passkey');
-    btn.disabled = true; btn.textContent = 'Verificando...';
-    try {
-      await navigator.credentials.get({
-        publicKey: {
-          challenge: crypto.getRandomValues(new Uint8Array(32)),
-          allowCredentials: [{ type: 'public-key', id: _b64ToBuffer(pkData.credId) }],
-          userVerification: 'required',
-          timeout: 60000
-        }
-      });
-      sessionStorage.setItem('ded_user', JSON.stringify(pkData.user));
-      window.location.href = ROTAS[pkData.user.role] || DASH;
-    } catch (e) {
-      if (e.name !== 'NotAllowedError') mostrarErro('Falha na verificação. Tente com login e senha.');
-      console.warn('[PASSKEY] Autenticação falhou:', e.message);
-    } finally {
-      btn.disabled = false; btn.textContent = _PK_LABEL;
-    }
-  }
-
-  function _pkAtualizarBotao() {
-    const btn = document.getElementById('btn-passkey');
-    btn.style.display = (_pkDisponivel() && localStorage.getItem(_PK_KEY)) ? 'flex' : 'none';
-  }
-  _pkAtualizarBotao();
-
-  // ═══ EVENTOS ═══
-  document.getElementById('inp-login').addEventListener('keydown', e => { if (e.key === 'Enter') fazerLogin(); });
-  document.getElementById('inp-senha').addEventListener('keydown', e => { if (e.key === 'Enter') fazerLogin(); });
-
-  // Service Worker
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
+  }, { threshold: 0.12 });
+  els.forEach(function (el) { io.observe(el); });
+})();
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(function () {});
+}
 </script>
 </body>
 </html>

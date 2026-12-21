@@ -1,9 +1,9 @@
 // ═════════════════════════════════════════════════════════════════════════════
-// SIDED+ — Núcleo de Divisões (divisoes.js)
+// SIDEGE — Núcleo de Divisões (divisoes.js)
 //
-// FONTE ÚNICA de leitura da estrutura de períodos letivos (divisões) do SIDED+.
+// FONTE ÚNICA de leitura da estrutura de períodos letivos (divisões) do SIDEGE.
 //
-// O SIDED+ não define regras pedagógicas. Quantidade de divisões, nomes, ordem,
+// O SIDEGE não define regras pedagógicas. Quantidade de divisões, nomes, ordem,
 // pontuação, vigência, tipo de lançamento, fórmula de cálculo e identificação de
 // recuperação final vêm do SIREDE, nas tabelas já existentes:
 //
@@ -30,7 +30,7 @@
 // ── CONFIGURAÇÃO DO NÚCLEO ───────────────────────────────────────────────────
 // Nenhuma regra pedagógica fica no código. Média mínima, critério de
 // recuperação e fórmula de cálculo vêm do SIREDE; quando a configuração não
-// existe, o SIDED+ informa o que falta (divisoesAvisarUsuario) em vez de
+// existe, o SIDEGE informa o que falta (divisoesAvisarUsuario) em vez de
 // assumir um valor. Não há percentual de aprovação, pontuação ou fórmula padrão.
 
 // Aviso visível ao usuário, uma vez por chave por sessão. Complementa o
@@ -253,7 +253,7 @@ async function divisoesGarantirDaTurma(turma) {
 // ── VALIDAÇÃO DE CONFIGURAÇÃO ────────────────────────────────────────────────
 // Configuração obrigatória ausente é informada no console (uma vez por divisão)
 // em vez de ser substituída por um valor inventado. Nada é gravado no banco.
-// Únicas fórmulas que o SIDED+ sabe executar. Qualquer outro valor (ou
+// Únicas fórmulas que o SIDEGE sabe executar. Qualquer outro valor (ou
 // ausência) é configuração não suportada e bloqueia o cálculo com erro claro.
 const _DIVISOES_FORMULAS_SUPORTADAS = new Set(['soma', 'somatorio', 'somatório']);
 
@@ -267,7 +267,7 @@ function divisaoFormulaStatus(div) {
     return { ok: false, motivo: 'formula_calculo ausente em parametro_divisoes; o total não é calculado até a configuração no SIREDE.' };
   }
   if (!_DIVISOES_FORMULAS_SUPORTADAS.has(formula)) {
-    return { ok: false, motivo: `formula_calculo "${div.formula}" não é suportada pelo SIDED+; o total não é calculado até o SIREDE usar uma fórmula suportada.` };
+    return { ok: false, motivo: `formula_calculo "${div.formula}" não é suportada pelo SIDEGE; o total não é calculado até o SIREDE usar uma fórmula suportada.` };
   }
   return { ok: true, formula };
 }
@@ -360,7 +360,7 @@ function divisaoDaTurma(turma, divisaoOuOrdem) {
   return lista.find(d => String(d.id) === chave) || lista.find(d => String(d.ordem) === chave) || null;
 }
 
-// Busca para valores da coluna legada `trimestre`, que o SIDED+ grava com a
+// Busca para valores da coluna legada `trimestre`, que o SIDEGE grava com a
 // `ordem_divisao`. A ORDEM tem prioridade: `divisao_id` e `ordem` são números
 // de universos diferentes e podem coincidir (ex.: divisão id 3 com ordem 1 e
 // outra de ordem 3), então preferir o id trocaria a divisão em silêncio.

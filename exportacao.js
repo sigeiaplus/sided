@@ -12,7 +12,7 @@ function imprimirRelatorioGeral() {
 
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"/>
     <rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%236C4FD4%22/><rect x=%224%22 y=%224%22 width=%2210%22 height=%2210%22 rx=%222%22 fill=%22white%22/><rect x=%2218%22 y=%224%22 width=%2210%22 height=%2210%22 rx=%222%22 fill=%22white%22 opacity=%220.6%22/><rect x=%224%22 y=%2218%22 width=%2210%22 height=%2210%22 rx=%222%22 fill=%22white%22 opacity=%220.6%22/><rect x=%2218%22 y=%2218%22 width=%2210%22 height=%2210%22 rx=%222%22 fill=%22%23FF8C38%22/></svg>"/>
-  <title>SIDED+ — Professor</title>
+  <title>SIDEGE — Professor</title>
   <style>
     body { font-family: Arial, sans-serif; padding: 24px; color: #1E1248; font-size: 12px; }
     h2 { font-size: 16px; margin-bottom: 4px; }
@@ -27,7 +27,7 @@ function imprimirRelatorioGeral() {
   <h2>Relatório Geral — ${turma}</h2>
   <div class="sub">${escola} · Professor(a): ${prof} · ${rotuloDiv}</div>
   <table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>
-  <div class="rodape">Gerado em ${new Date().toLocaleDateString('pt-BR')} pelo SIDED+</div>
+  <div class="rodape">Gerado em ${new Date().toLocaleDateString('pt-BR')} pelo SIDEGE</div>
   <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`;
 
@@ -51,7 +51,7 @@ function imprimirFichaAluno() {
   const lista = document.getElementById('ficha-notas-lista').innerHTML;
 
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"/>
-  <title>SIDED+ — Professor</title>
+  <title>SIDEGE — Professor</title>
   <style>
     body { font-family: Arial, sans-serif; padding: 24px; color: #1E1248; font-size: 12px; }
     h2 { font-size: 16px; margin-bottom: 4px; }
@@ -76,7 +76,7 @@ function imprimirFichaAluno() {
   </div>
   <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.5px;color:#666;">Notas por trimestre</strong>
   ${lista}
-  <div class="rodape">Gerado em ${new Date().toLocaleDateString('pt-BR')} pelo SIDED+</div>
+  <div class="rodape">Gerado em ${new Date().toLocaleDateString('pt-BR')} pelo SIDEGE</div>
   <script>window.onload=()=>{window.print();}<\/script>
   </body></html>`;
 

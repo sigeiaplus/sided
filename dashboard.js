@@ -2,7 +2,7 @@
 
 async function init() {
   aplicarPreferenciaSidebarDesktop();
-  const prof = await api(`professores?id_login=eq.${session.login}&select=id,nome,disciplina,escola_id,id_login,email,escolas(*)&limit=1`);
+  const prof = await api(`professores?id_login=eq.${encodeURIComponent(session.login)}&select=id,nome,disciplina,escola_id,id_login,escolas(*)&limit=1`);
   if (!prof || !prof[0]) { sair(); return; }
   const p = prof[0];
 
@@ -78,7 +78,7 @@ function aplicarEscolaAtivaUI() {
     detalhe: `Bem-vindo(a), ${p.nome.split(' ')[0]}!`,
     cor: 'var(--purple-dark)'
   });
-  atualizarHeaderMobile('SIDED+', escolaAtiva?.nome || 'Sistema Inteligente de Diário Escolar Digital', false, false);
+  atualizarHeaderMobile('SIDEGE', escolaAtiva?.nome || 'Sistema Inteligente de Diário e Gestão Escolar', false, false);
 
   // Botão/label "Trocar escola" só aparece se o professor tiver mais de uma
   const temMultiplasEscolas = (p.escolasDisponiveis || []).length > 1;

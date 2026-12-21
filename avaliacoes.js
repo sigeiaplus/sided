@@ -169,16 +169,16 @@ function _erroRestricaoDivisao(e, divisao, tabela) {
 // ------------------------------------------------------------
 // SINCRONIZAÇÃO DE totais_disciplina_trimestre
 // ------------------------------------------------------------
-// O SIDED+ é a fonte de verdade do total (calcula em tempo real
+// O SIDEGE é a fonte de verdade do total (calcula em tempo real
 // a partir das notas). O trigger de banco que recalculava esse
 // total sozinho foi desativado por gerar valores acumulados
 // incorretos. A partir de agora, toda vez que uma nota é salva
-// ou editada, o SIDED+ recalcula o total do trimestre a partir
+// ou editada, o SIDEGE recalcula o total do trimestre a partir
 // das notas reais (query fresca, sem depender de cache/estado
 // local) e faz upsert em totais_disciplina_trimestre.
 //
 // Respeita bloqueado_secretaria: se a secretaria travou o total,
-// o SIDED+ não sobrescreve — só loga e segue.
+// o SIDEGE não sobrescreve — só loga e segue.
 // ------------------------------------------------------------
 async function sincronizarTotalTrimestre(alunoId, turmaDisciplinaId, trimestre) {
   if (!alunoId || !turmaDisciplinaId || trimestre == null) return;
@@ -283,7 +283,7 @@ async function sincronizarTotalTrimestreLote(alunoIds, turmaDisciplinaId, trimes
 
 // ── INTEGRAÇÃO OFICIAL: notas_confirmadas.nota_final ─────────────────────────
 // Chave lógica: (aluno_id, turma_disciplina_id, divisao_id).
-// O SIDED+ calcula a nota final (avaliações normais + recuperação pela regra
+// O SIDEGE calcula a nota final (avaliações normais + recuperação pela regra
 // única) e atualiza notas_confirmadas. O SIPRO apenas consulta esta tabela.
 
 function _divisaoParaNotaFinal(tri) {
@@ -356,7 +356,7 @@ async function sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri)
         soma_original: Number(calc.base.toFixed(2)),
         justificativa: existente?.justificativa && !/^Lançado via Nota Final$/i.test(existente.justificativa)
           ? existente.justificativa
-          : 'Recalculado pelo SIDED+',
+          : 'Recalculado pelo SIDEGE',
         updated_at: agora
       });
     });
@@ -651,13 +651,13 @@ async function cnt_remover() {
   try {
     // Não apaga o registro oficial (preserva histórico e evita exposição de
     // DELETE no banco): remove a correção manual e regrava o valor calculado
-    // pelo SIDED+ na mesma chave lógica.
+    // pelo SIDEGE na mesma chave lógica.
     if (!turmaDisciplinaAtiva?.id) {
       mostrarToast('Selecione uma turma/disciplina para recalcular a nota final.');
       return;
     }
     await sincronizarNotasConfirmadasLote([alunoId], turmaDisciplinaAtiva.id, parseInt(tri));
-    mostrarToast('Nota manual substituída pelo valor recalculado pelo SIDED+.');
+    mostrarToast('Nota manual substituída pelo valor recalculado pelo SIDEGE.');
     fecharModal('modal-confirmar-nota-tri');
     _atualizarTelasAposNotaFinal();
   } catch (e) {
