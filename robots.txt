@@ -1,4 +1,5 @@
 User-agent: *
-Allow: /
+Allow: /$
+Disallow: /professor_dashboard.html
 
 Sitemap: https://sidege.vercel.app/sitemap.xml
