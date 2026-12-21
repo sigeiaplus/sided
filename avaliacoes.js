@@ -67,8 +67,10 @@ function _mediaMinimaRecuperacao(divisao) {
 // Sem configuração, nenhum corte é inventado: avisa o
 // usuário e não lista ninguém automaticamente (inclusão manual continua
 // disponível).
-function _alunosElegiveisRecuperacao(divisao, somaTri) {
-  const limite = _mediaMinimaRecuperacao(divisao);
+function _alunosElegiveisRecuperacao(divisao, somaTri, limiteOverride) {
+  // Recuperação final: limiar é media_minima_anual (decisão Henrique),
+  // passado pela tela; paralela usa media_minima da divisão.
+  const limite = limiteOverride !== undefined ? limiteOverride : _mediaMinimaRecuperacao(divisao);
   if (limite == null) {
     divisoesAvisarUsuario('media-minima-' + (divisao?.id ?? 'sem-divisao'), divisaoMediaMinimaAusenteMsg(divisao));
     return [];
@@ -1370,9 +1372,10 @@ function _recCapturarTela() {
 function _recRerender(mapa) {
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
-  const mediaMin = _mediaMinimaRecuperacao(divisaoDaAval);
+  const isFinal = divisaoEhRecuperacao(divisaoDaAval);
+  const mediaMin = isFinal ? mediaMinimaAnualTurmaAtiva() : _mediaMinimaRecuperacao(divisaoDaAval);
   const somaTri = window._somaTri || {};
-  const lista = _recListaVisivel(alunosTurma, mapa, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), alunosRecuperacaoExtra);
+  const lista = _recListaVisivel(alunosTurma, mapa, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri, isFinal ? mediaMin : undefined), alunosRecuperacaoExtra);
   renderNotasAlunos(lista, mapa, somaTri, mediaMin, true, 0, maxTri);
 }
 
@@ -1501,7 +1504,18 @@ async function abrirNotas(avalId) {
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
   const isRecup = avaliacaoAtiva.tipo === 'recuperacao';
-  const mediaMin = isRecup ? _mediaMinimaRecuperacao(divisaoDaAval) : divisaoMediaMinima(divisaoDaAval);
+  const isRecupFinal = isRecup && divisaoEhRecuperacao(divisaoDaAval);
+  let mediaMin = isRecup ? _mediaMinimaRecuperacao(divisaoDaAval) : divisaoMediaMinima(divisaoDaAval);
+  if (isRecupFinal) {
+    // Base anual oficial: soma das notas_confirmadas das divisões normais.
+    mediaMin = mediaMinimaAnualTurmaAtiva();
+    somaTri = {};
+    if (avaliacaoAtiva.turma_disciplina_id) {
+      const oficiais = await api(`notas_confirmadas?turma_disciplina_id=eq.${avaliacaoAtiva.turma_disciplina_id}&select=aluno_id,nota_final,divisao_id,trimestre`) || [];
+      oficiais.filter(r => String(r.divisao_id) !== String(divisaoDaAval.id) && Number(r.trimestre) !== Number(avaliacaoAtiva.trimestre))
+        .forEach(r => { somaTri[r.aluno_id] = (somaTri[r.aluno_id] || 0) + Number(r.nota_final || 0); });
+    }
+  }
   window._somaTri = somaTri;
   window._mapNotas = mapNotas;
 
@@ -1522,7 +1536,7 @@ async function abrirNotas(avalId) {
   }
 
   const alunosVisiveis = isRecup
-    ? _recListaVisivel(alunosTurma, mapNotas, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), null)
+    ? _recListaVisivel(alunosTurma, mapNotas, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri, isRecupFinal ? mediaMin : undefined), null)
     : [...alunosTurma];
 
   renderNotasAlunos(alunosVisiveis, mapNotas, somaTri, mediaMin, isRecup, totalTri, maxTri, isConfirmar);
@@ -2364,6 +2378,43 @@ async function salvarNotas() {
       avaliacaoAtiva.turma_disciplina_id,
       avaliacaoAtiva.trimestre
     );
+  }
+
+  // Recuperação final: registra em recuperacoes + consolida oficial.
+  const divisaoSalvar = divisaoPorValor(avaliacaoAtiva.trimestre);
+  if (avaliacaoAtiva.tipo === 'recuperacao' && divisaoEhRecuperacao(divisaoSalvar) && typeof registrarRecuperacaoFinal === 'function') {
+    try {
+      const mediaAnual = mediaMinimaAnualTurmaAtiva();
+      const tdRows = avaliacaoAtiva.turma_disciplina_id
+        ? await api(`turma_disciplinas?id=eq.${avaliacaoAtiva.turma_disciplina_id}&select=disciplina_id,professor_id`) || [] : [];
+      const periodo = turmaAtiva?.periodo_letivo_id
+        ? await api(`periodos_letivos?id=eq.${turmaAtiva.periodo_letivo_id}&select=ano_administrativo`) || [] : [];
+      const anoLetivo = periodo[0]?.ano_administrativo ?? turmaAtiva?.ano ?? null;
+      const somaAnual = window._somaTri || {};
+      for (const row of rows) {
+        if (row.nota == null || row.nao_realizado) continue;
+        const linha = (window._mapNotas || {})[row.aluno_id] || {};
+        if (_recExcluido(linha)) continue;
+        const manual = _recTemInclusaoManual(linha) || !elegivelRecuperacaoFinal(somaAnual[row.aluno_id], mediaAnual);
+        const justificativa = manual
+          ? (String(linha.motivos || '').split('\n').filter(l => /Inclusão:/.test(l)).pop() || '').replace(/^\[[^\]]*\] Inclusão:\s*/, '')
+          : null;
+        await registrarRecuperacaoFinal({
+          aluno_id: row.aluno_id, turma_id: turmaAtiva?.id || null,
+          turma_disciplina_id: avaliacaoAtiva.turma_disciplina_id || null,
+          disciplina_id: tdRows[0]?.disciplina_id || null,
+          escola_id: turmaAtiva?.escola_id || null, ano_letivo: anoLetivo,
+          nota_original: somaAnual[row.aluno_id] ?? null,
+          nota_recuperacao: row.nota, media_minima_anual: mediaAnual,
+          origem: manual ? 'manual' : 'automatica', justificativa,
+          responsavel_id: tdRows[0]?.professor_id || null,
+          avaliacao_origem_id: avaliacaoAtiva.id,
+          divisao_final_id: divisaoSalvar.id, trimestre_final: avaliacaoAtiva.trimestre,
+        });
+      }
+    } catch (e) {
+      mostrarToast(e.message || 'Erro ao registrar recuperação final.', 'erro');
+    }
   }
 
   voltarAvaliacoes();
