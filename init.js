@@ -2,7 +2,7 @@
 let _inicioEmAndamento = false;
 
 async function iniciarAplicacao() {
-  // Sem sessão válida o auth.js já redirecionou para o login: não inicializa nada
+  // Sem sessão válida o auth.js já redirecionou para a landing: não inicializa nada
   // (init() leria session.login de uma sessão nula e a tela ficaria presa carregando).
   if (window.__handoffPromise && !(await window.__handoffPromise)) return;
   if (window.__semSessao) return;
