@@ -1,4 +1,5 @@
-// Edge Function: registro oficial da recuperação final (SIDEGE).
+// Edge Function: registro oficial da recuperação final (SIDEGE) e
+// consulta de recuperações pendentes/recentes (SIREDE, ação "consultar").
 // A tabela recuperacoes continua com RLS sem policy para o cliente.
 // Aqui o servidor valida a sessão do SIGEIA-AUTH, o papel
 // (professor/secretaria/admin) e a escola do aluno, recalcula a nota
@@ -36,6 +37,54 @@ Deno.serve(async (req) => {
   if (userErr || !user) return json({ erro: "sessão inválida" }, 401);
 
   const body = await req.json().catch(() => ({}));
+
+  // Ação de consulta (somente leitura): a tabela continua fechada; aqui o
+  // servidor valida sessão, papel e escola e devolve só o que o vínculo alcança.
+  if (body.acao === "consultar") {
+    const { data: perfis, error: perfisErr } = await admin.from("perfis_usuarios")
+      .select("papel,escola_id,professor_id")
+      .eq("auth_uid", user.id).eq("ativo", true).in("papel", PAPEIS);
+    if (perfisErr) return json({ erro: "não foi possível conferir o vínculo" }, 500);
+    if (!perfis?.length) return json({ erro: "sem vínculo de professor/secretaria" }, 403);
+    const escolaIds = [...new Set(perfis.map((p) => String(p.escola_id)).filter(Boolean))];
+    const ehGestao = perfis.some((p) => ["secretaria", "admin", "diretor"].includes(p.papel));
+    const professorIds = perfis.map((p) => p.professor_id).filter(Boolean).map(String);
+    const tdIds = Array.isArray(body.turma_disciplina_ids)
+      ? body.turma_disciplina_ids.map(String).filter(Boolean).slice(0, 500) : [];
+    const campos = "id,aluno_id,turma_disciplina_id,divisao_id,tipo,nota_original,nota_recuperacao,nota_considerada,origem,justificativa,situacao,criado_em,escola_id";
+    if (tdIds.length) {
+      const { data: tds, error: tdErr } = await admin.from("turma_disciplinas")
+        .select("id,turma_id,professor_id").in("id", tdIds);
+      if (tdErr) return json({ erro: "não foi possível conferir as turmas/disciplinas" }, 500);
+      if (!tds?.length || tds.length !== tdIds.length) {
+        return json({ erro: "turma/disciplina não encontrada" }, 404);
+      }
+      const turmaIds = [...new Set(tds.map((t) => String(t.turma_id)))];
+      const { data: turmas, error: turmaErr } = await admin.from("turmas")
+        .select("id,escola_id").in("id", turmaIds);
+      if (turmaErr) return json({ erro: "não foi possível conferir as turmas" }, 500);
+      if ((turmas ?? []).some((t) => !escolaIds.includes(String(t.escola_id)))) {
+        return json({ erro: "turma fora da escola do vínculo" }, 403);
+      }
+      if (!ehGestao && tds.some((t) => t.professor_id && !professorIds.includes(String(t.professor_id)))) {
+        return json({ erro: "professor não é o responsável por esta turma/disciplina" }, 403);
+      }
+      let q = admin.from("recuperacoes").select(campos)
+        .in("turma_disciplina_id", tdIds).in("escola_id", escolaIds);
+      if (body.divisao_id) q = q.eq("divisao_id", String(body.divisao_id));
+      if (body.tipo === "divisao" || body.tipo === "anual") q = q.eq("tipo", body.tipo);
+      const { data, error } = await q.order("criado_em", { ascending: true });
+      if (error) return json({ erro: "não foi possível consultar as recuperações" }, 500);
+      return json({ ok: true, recuperacoes: data ?? [] });
+    }
+    // Recentes: só das escolas do vínculo.
+    const limite = Math.min(Math.max(Number(body.limite) || 200, 1), 500);
+    const { data, error } = await admin.from("recuperacoes").select(campos)
+      .in("escola_id", escolaIds)
+      .order("criado_em", { ascending: false }).limit(limite);
+    if (error) return json({ erro: "não foi possível consultar as recuperações" }, 500);
+    return json({ ok: true, recuperacoes: data ?? [] });
+  }
   const alunoId = String(body.aluno_id ?? "");
   const turmaDisciplinaId = String(body.turma_disciplina_id ?? "");
   const avaliacaoOrigemId = String(body.avaliacao_origem_id ?? "");
