@@ -70,9 +70,22 @@ function _erroRecuperacaoLimpo(e) {
 
 // Destino oficial decidido (opção A): tabela recuperacoes (tipo anual,
 // divisao_id nulo por constraint do banco) + consolidação em
-// notas_confirmadas na divisão final (flag recuperacao_final), sem duplicar:
-// unicidade anual ativa no banco e upsert oficial pela chave existente.
-// Se recuperacoes falhar (ex.: RLS sem policy), nada é consolidado.
+// notas_confirmadas na divisão final (flag recuperacao_final), sem duplicar.
+// A gravação é feita no servidor pela Edge Function
+// registrar-recuperacao-final: ela valida a sessão do SIGEIA-AUTH, o
+// papel (professor/secretaria) e a escola do aluno, recalcula a anual
+// oficial e a média anual configurada e só então grava e consolida.
+// A tabela continua com RLS sem policy para o cliente. O responsável
+// gravado é quem lançou, identificado pela sessão no servidor.
+async function _tokenSessaoRecuperacao() {
+  if (!window.supabase || typeof SUPABASE_URL === 'undefined') return null;
+  if (!window._recSupabaseClient) {
+    window._recSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+  const { data } = await window._recSupabaseClient.auth.getSession();
+  return data?.session?.access_token || null;
+}
+
 async function registrarRecuperacaoFinal(reg) {
   validarInclusaoManual(reg);
   if (!_notaValida(reg.media_minima_anual)) throw new Error('Média mínima anual não configurada: recuperação final não registrada.');
@@ -80,37 +93,32 @@ async function registrarRecuperacaoFinal(reg) {
     throw new Error('Aluno não elegível automaticamente à recuperação final (nota anual não está abaixo da média anual configurada). Use inclusão manual com justificativa.');
   }
   if (!reg.divisao_final_id || reg.trimestre_final == null) throw new Error('Divisão de recuperação final não identificada pela flag recuperacao_final.');
-  const calc = calcularRecuperacaoFinal({ notaAnual: reg.nota_original, notaRecuperacao: reg.nota_recuperacao, mediaMinima: reg.media_minima_anual, situacao: reg.situacao });
-  const payload = {
-    aluno_id: reg.aluno_id, turma_id: reg.turma_id || null,
-    turma_disciplina_id: reg.turma_disciplina_id || null,
-    disciplina_id: reg.disciplina_id || null, escola_id: reg.escola_id || null,
-    ano_letivo: reg.ano_letivo, divisao_id: null, tipo: 'anual', trimestre: null,
-    nota_original: _notaValida(reg.nota_original) ? Number(reg.nota_original) : null,
-    nota_recuperacao: _notaValida(reg.nota_recuperacao) ? Number(reg.nota_recuperacao) : null,
-    nota_considerada: calc.considerada, origem: reg.origem || 'automatica',
-    justificativa: reg.justificativa || null, responsavel_id: reg.responsavel_id || null,
-    situacao: calc.situacao, avaliacao_origem_id: reg.avaliacao_origem_id || null,
-    atualizado_em: new Date().toISOString(),
-  };
-  let gravado;
-  try {
-    const existentes = await api(`recuperacoes?aluno_id=eq.${encodeURIComponent(reg.aluno_id)}&turma_disciplina_id=eq.${encodeURIComponent(reg.turma_disciplina_id)}&ano_letivo=eq.${encodeURIComponent(reg.ano_letivo)}&tipo=eq.anual&situacao=neq.cancelada&select=id&limit=1`) || [];
-    gravado = existentes[0]?.id
-      ? await api(`recuperacoes?id=eq.${existentes[0].id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(payload) })
-      : await api('recuperacoes', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(payload) });
-  } catch (e) { throw _erroRecuperacaoLimpo(e); }
-  if (calc.situacao === 'concluida' && typeof _gravarNotasConfirmadas === 'function') {
-    await _gravarNotasConfirmadas({
-      aluno_id: reg.aluno_id, turma_id: reg.turma_id,
-      turma_disciplina_id: reg.turma_disciplina_id,
-      professor_id: reg.responsavel_id || null,
-      trimestre: Number(reg.trimestre_final), divisao_id: reg.divisao_final_id,
-      nota_final: calc.considerada, soma_original: Number(reg.nota_original),
-      justificativa: reg.justificativa || 'Recuperação final (maior nota)',
-      updated_at: new Date().toISOString(),
-    });
+  const token = await _tokenSessaoRecuperacao();
+  if (!token) {
+    throw new Error('Sessão do SIGEIA-AUTH não encontrada: a nota foi salva na avaliação, mas o registro oficial da recuperação final não foi gravado. Entre novamente pelo SIGEIA-AUTH e salve de novo.');
   }
-  return { gravado, ...calc };
+  let res, data;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/registrar-recuperacao-final`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        aluno_id: reg.aluno_id,
+        turma_disciplina_id: reg.turma_disciplina_id,
+        avaliacao_origem_id: reg.avaliacao_origem_id,
+        divisao_final_id: reg.divisao_final_id,
+        origem: reg.origem || 'automatica',
+        justificativa: reg.justificativa || null,
+      }),
+    });
+    data = await res.json().catch(() => ({}));
+  } catch (e) { throw _erroRecuperacaoLimpo(e); }
+  if (!res.ok) throw new Error(data?.erro || 'Erro ao registrar recuperação final.');
+  return {
+    gravado: data.recuperacao,
+    considerada: data.nota_considerada,
+    situacao: 'concluida',
+    resultado: data.resultado,
+  };
 }
 if (typeof module !== 'undefined') module.exports = { calcularRecuperacao, calcularRecuperacaoFinal, validarInclusaoManual, elegivelRecuperacaoFinal };
