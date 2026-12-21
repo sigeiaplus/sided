@@ -68,7 +68,7 @@ window.abrirPerfil = async function() {
     if (!profData.id && session.login) {
       if (typeof showLoading === 'function') showLoading('Carregando perfil...');
       try {
-        const prof = await api(`professores?id_login=eq.${session.login}&select=id,nome,disciplina,escola_id,id_login,email,escolas(*)&limit=1`);
+        const prof = await api(`professores?id_login=eq.${session.login}&select=id,nome,disciplina,escola_id,id_login,escolas(*)&limit=1`);
         if (prof && prof[0]) {
           profData = prof[0];
           sessionStorage.setItem('prof_data', JSON.stringify(profData));
