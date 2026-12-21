@@ -2391,6 +2391,7 @@ async function salvarNotas() {
         ? await api(`periodos_letivos?id=eq.${turmaAtiva.periodo_letivo_id}&select=ano_administrativo`) || [] : [];
       const anoLetivo = periodo[0]?.ano_administrativo ?? turmaAtiva?.ano ?? null;
       const somaAnual = window._somaTri || {};
+      const falhasRecFinal = [];
       for (const row of rows) {
         if (row.nota == null || row.nao_realizado) continue;
         const linha = (window._mapNotas || {})[row.aluno_id] || {};
@@ -2399,18 +2400,27 @@ async function salvarNotas() {
         const justificativa = manual
           ? (String(linha.motivos || '').split('\n').filter(l => /Inclusão:/.test(l)).pop() || '').replace(/^\[[^\]]*\] Inclusão:\s*/, '')
           : null;
-        await registrarRecuperacaoFinal({
-          aluno_id: row.aluno_id, turma_id: turmaAtiva?.id || null,
-          turma_disciplina_id: avaliacaoAtiva.turma_disciplina_id || null,
-          disciplina_id: tdRows[0]?.disciplina_id || null,
-          escola_id: turmaAtiva?.escola_id || null, ano_letivo: anoLetivo,
-          nota_original: somaAnual[row.aluno_id] ?? null,
-          nota_recuperacao: row.nota, media_minima_anual: mediaAnual,
-          origem: manual ? 'manual' : 'automatica', justificativa,
-          responsavel_id: tdRows[0]?.professor_id || null,
-          avaliacao_origem_id: avaliacaoAtiva.id,
-          divisao_final_id: divisaoSalvar.id, trimestre_final: avaliacaoAtiva.trimestre,
-        });
+        try {
+          await registrarRecuperacaoFinal({
+            aluno_id: row.aluno_id, turma_id: turmaAtiva?.id || null,
+            turma_disciplina_id: avaliacaoAtiva.turma_disciplina_id || null,
+            disciplina_id: tdRows[0]?.disciplina_id || null,
+            escola_id: turmaAtiva?.escola_id || null, ano_letivo: anoLetivo,
+            nota_original: somaAnual[row.aluno_id] ?? null,
+            nota_recuperacao: row.nota, media_minima_anual: mediaAnual,
+            origem: manual ? 'manual' : 'automatica', justificativa,
+            responsavel_id: (typeof session !== 'undefined' ? session?.id : null) || null,
+            avaliacao_origem_id: avaliacaoAtiva.id,
+            divisao_final_id: divisaoSalvar.id, trimestre_final: avaliacaoAtiva.trimestre,
+          });
+        } catch (e) {
+          // Falha num aluno não para os seguintes; lista quem falhou.
+          const aluno = alunosTurma.find(a => String(a.id) === String(row.aluno_id));
+          falhasRecFinal.push(`${aluno?.nome_completo || aluno?.nome || row.aluno_id}: ${e.message || e}`);
+        }
+      }
+      if (falhasRecFinal.length) {
+        mostrarToast(`Recuperação final não registrada para ${falhasRecFinal.length} aluno(s): ${falhasRecFinal.join(' | ')}`, 'erro');
       }
     } catch (e) {
       mostrarToast(e.message || 'Erro ao registrar recuperação final.', 'erro');
