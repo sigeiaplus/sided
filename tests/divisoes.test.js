@@ -122,6 +122,19 @@ const turma = { id: 100, escola_id: 1, periodo_letivo_id: 2026 };
     assert.strictEqual(t.run("divisaoDoDia('2027-01-10')"), null);
   });
 
+  await teste('nome da recuperação acompanha o tipo da divisão (sem paralela/trimestral fixo)', async () => {
+    const t = novoContexto(apiMock);
+    await t.run('divisoesGarantirDaTurma(' + JSON.stringify(turma) + ')');
+    assert.strictEqual(t.run('divisaoNomeRecuperacao(divisoesTurmaAtiva()[0])'), 'Recuperação trimestral');
+    assert.strictEqual(t.run('divisaoNomeRecuperacao(divisoesTurmaAtiva()[3])'), 'Recuperação final');
+    assert.strictEqual(t.run("divisaoNomeRecuperacao({ nome: '1º BIMESTRE' })"), 'Recuperação bimestral');
+    assert.strictEqual(t.run("divisaoNomeRecuperacao({ nome: '2º Semestre' })"), 'Recuperação semestral');
+    assert.strictEqual(t.run("divisaoNomeRecuperacao({ tipo: 'bimestral', nome: '1ª Etapa' })"), 'Recuperação bimestral');
+    const sem = novoContexto();
+    assert.strictEqual(sem.run("divisaoNomeRecuperacao({ nome: '1ª Unidade' })"), 'Recuperação');
+    assert.strictEqual(sem.run('divisaoNomeRecuperacao(null)'), 'Recuperação');
+  });
+
   console.log(`\n${total - falhas}/${total} testes passaram`);
   process.exit(falhas ? 1 : 0);
 })();

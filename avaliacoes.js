@@ -730,11 +730,11 @@ function _tipoExibicaoAval(aval) {
   if (aval.tipo === 'normal' && _isGrupoTipo(cfg.mode)) return cfg.mode;
   return aval.tipo;
 }
-function _labelTipo(tipo) {
+function _labelTipo(tipo, aval) {
   if (tipo === 'confirmar_nota') return 'Nota Final';
   if (tipo === 'soma') return 'Soma';
   if (tipo === 'media') return 'Média';
-  if (tipo === 'recuperacao') return 'Recuperação';
+  if (tipo === 'recuperacao') return divisaoNomeRecuperacao(aval ? divisaoDoRegistro(aval) : null);
   return 'Normal';
 }
 function _recalcularPontosGrupo() {
@@ -997,7 +997,7 @@ function renderAvaliacoes(lista, contPorAval, totalAlunos) {
           </div>
           <div style="font-size:13px;color:var(--text);line-height:1.8;">
             ${_isNotaFinal(a) ? '' : `Valor Total: <strong>${a.pontos}</strong><br>`}
-            Tipo: <strong>${_labelTipo(tipoExibicao)}</strong><br>
+            Tipo: <strong>${_labelTipo(tipoExibicao, a)}</strong><br>
             Divisão: <strong>${divisaoRotuloValor(a.trimestre) || '—'}</strong>
             ${a.data ? `<br>Data: <strong>${_formatarDataAval(a.data)}</strong>` : ''}
           </div>
@@ -1467,7 +1467,7 @@ async function abrirNotas(avalId) {
   document.getElementById('notas-title').textContent = _nomeExibicaoAval(avaliacaoAtiva);
   document.getElementById('notas-pontos').textContent = isConfirmar ? '—' : `${avaliacaoAtiva.pontos} pts`;
   document.getElementById('notas-tri').textContent = rotuloDivisao;
-  document.getElementById('notas-tipo').textContent = isConfirmar ? 'Nota Final' : (avaliacaoAtiva.tipo === 'normal' ? 'Normal' : 'Recuperação');
+  document.getElementById('notas-tipo').textContent = isConfirmar ? 'Nota Final' : (avaliacaoAtiva.tipo === 'normal' ? 'Normal' : divisaoNomeRecuperacao(divisaoPorValor(avaliacaoAtiva.trimestre)));
   document.getElementById('notas-total-tri').textContent = isConfirmar ? `${totalTri} pts na divisão` : `${totalTri} pts`;
 
   atualizarHeaderMobile(_nomeExibicaoAval(avaliacaoAtiva), isConfirmar ? `Nota Final · ${rotuloDivisao}` : `${avaliacaoAtiva.pontos}pts · ${rotuloDivisao}`, true, true);
@@ -1634,11 +1634,13 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
     document.getElementById('notas-list').innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:14px;">Nenhum aluno encontrado para esta turma.</div>';
     return;
   }
+  const nomeRecuperacao = divisaoNomeRecuperacao(divisaoPorValor(avaliacaoAtiva?.trimestre));
+  const nomeRecuperacaoMinusculo = nomeRecuperacao.charAt(0).toLowerCase() + nomeRecuperacao.slice(1);
   // Recuperação sem ninguém na lista (todos acima da média mínima ou removidos):
   // mostra o motivo real e mantém o bloco "Incluir aluno" abaixo.
   const vazioRecup = (!lista.length && isRecup)
     ? `<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:14px;">${alunosTurma.length
-        ? `Nenhum aluno na recuperação: ${mediaMin == null ? 'a média mínima desta divisão não está configurada no SIREDE' : `ninguém está abaixo da média mínima (${Number(mediaMin).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} pts)`} ou todos foram removidos. Use "Incluir aluno" abaixo para adicionar manualmente.`
+        ? `Nenhum aluno na ${nomeRecuperacaoMinusculo}: ${mediaMin == null ? 'a média mínima desta divisão não está configurada no SIREDE' : `ninguém está abaixo da média mínima (${Number(mediaMin).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} pts)`} ou todos foram removidos. Use "Incluir aluno" abaixo para adicionar manualmente.`
         : 'Nenhum aluno encontrado para esta turma.'}</div>`
     : '';
   document.getElementById('notas-list').innerHTML = vazioRecup + lista.map(a => {
@@ -1679,10 +1681,10 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
         ${isRecup ? `<span style="margin-left:auto;font-size:11px;color:#92400E;background:#FEF3C7;padding:3px 10px;border-radius:20px;font-weight:600;flex-shrink:0;">Nota atual: ${totalNormal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${pct}%)</span>` : ''}
       </div>
 
-      <!-- LINHA 2: Nota: [pill] ............. Recuperação Paralela / Nota Final: [pill] -->
+      <!-- LINHA 2: Nota: [pill] ............. Recuperação da divisão / Nota Final: [pill] -->
       <div class="nota-row-inputs">
         <div class="nota-inline-group">
-          <span class="nota-inline-label">${isConfirmar ? 'Nota somada:' : isRecup ? 'Nota da recuperação:' : 'Nota:'}</span>
+          <span class="nota-inline-label">${isConfirmar ? 'Nota somada:' : isRecup ? `Nota da ${nomeRecuperacaoMinusculo}:` : 'Nota:'}</span>
           <input class="nota-input-pill" id="nota-${a.id}" data-col="nota" type="number" inputmode="decimal" enterkeyhint="next" max="${avaliacaoAtiva.pontos}" step="0.5"
             value="${isConfirmar ? (somaTri[a.id] || 0).toFixed(2) : (n.nota !== undefined && n.nota !== null ? n.nota : '')}"
             placeholder="–"
@@ -1691,7 +1693,7 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
             oninput="atualizarTotal('${a.id}')"/>
         </div>
         <div class="nota-inline-group">
-          <span class="nota-inline-label" style="${isConfirmar ? 'color:#7C3AED;font-weight:700;' : ''}">${isConfirmar ? 'Nota final:' : 'Recuperação Paralela:'}</span>
+          <span class="nota-inline-label" style="${isConfirmar ? 'color:#7C3AED;font-weight:700;' : ''}">${isConfirmar ? 'Nota final:' : `${nomeRecuperacao}:`}</span>
           <input class="nota-input-pill" id="rec-${a.id}" data-col="rec" type="number" inputmode="decimal" enterkeyhint="next" step="0.5"
             value="${n.recuperacao_paralela !== undefined && n.recuperacao_paralela !== null ? n.recuperacao_paralela : ''}"
             placeholder="${isConfirmar ? 'Inserir nota final' : '–'}"
@@ -1727,7 +1729,7 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
         <div style="flex:1;min-width:0;">
           ${n.motivos ? `<details style="font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;">Motivos</summary><div style="white-space:pre-wrap;margin-top:6px;line-height:1.5;color:var(--text);">${_recEsc(n.motivos)}</div></details>` : ''}
         </div>
-        <button type="button" onclick="removerAlunoRecuperacao('${a.id}')" style="padding:6px 12px;border-radius:8px;border:1px solid #FCA5A5;background:#FEF2F2;color:#B91C1C;font-family:'Sora',sans-serif;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;">Remover da recuperação</button>
+        <button type="button" onclick="removerAlunoRecuperacao('${a.id}')" style="padding:6px 12px;border-radius:8px;border:1px solid #FCA5A5;background:#FEF2F2;color:#B91C1C;font-family:'Sora',sans-serif;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;">Remover da ${nomeRecuperacaoMinusculo}</button>
       </div>` : ''}
 
     </div>`;
@@ -1739,7 +1741,7 @@ const renderNotasAlunos = (lista, mapNotas, somaTri, mediaMin, isRecup, totalTri
     if (alunosNaoListados.length) {
       document.getElementById('notas-list').insertAdjacentHTML('beforeend', `
         <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">Incluir aluno manualmente na recuperação:</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">Incluir aluno manualmente na ${nomeRecuperacaoMinusculo}:</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="sel-incluir-aluno" style="flex:1;padding:9px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:13px;color:var(--text);outline:none;">
               <option value="">Selecione um aluno...</option>
@@ -1965,7 +1967,7 @@ async function renderModalNotasAluno() {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div>
             <div style="font-size:13px;font-weight:700;color:${isAtiva ? '#FF8C38' : 'var(--text)'};">${_nomeExibicaoAval(aval)}${isAtiva ? ' <span style="font-size:10px;background:#FF8C38;color:#fff;padding:2px 6px;border-radius:10px;vertical-align:middle;">atual</span>' : ''}</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${aval.pontos} pts · ${aval.tipo === 'normal' ? 'Normal' : 'Recuperação'}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${aval.pontos} pts · ${aval.tipo === 'normal' ? 'Normal' : divisaoNomeRecuperacao(divisaoPorValor(aval.trimestre))}</div>
           </div>
           <input id="mna-nota-${aval.id}" type="number" max="${aval.pontos}" step="0.5"
             value="${valNota}" placeholder="–"

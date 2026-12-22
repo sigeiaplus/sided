@@ -440,6 +440,69 @@ function divisaoRotuloCurto(divisaoOuOrdem) {
     .replace(/\bSemestre\b/gi, 'Sem');
 }
 
+// Nome visível da recuperação DA DIVISÃO: acompanha o tipo da divisão da
+// escola (bimestral, trimestral, semestral etc.), lido do cadastro no SIREDE
+// (`tipo` ou `nome` da divisão, ex.: "1º BIMESTRE" -> "Recuperação bimestral").
+// Sem tipo identificável devolve só "Recuperação" — nunca um tipo fixo.
+// A divisão de recuperação final (flag) continua "Recuperação final".
+// Só apresentação: nenhum cálculo, elegibilidade ou identificador muda.
+function _divisoesTextoSimples(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function _divisaoAdjetivoPeriodo(texto) {
+  const t = _divisoesTextoSimples(texto);
+  if (/quadrimestr/.test(t)) return 'quadrimestral';
+  if (/bimestr/.test(t)) return 'bimestral';
+  if (/trimestr/.test(t)) return 'trimestral';
+  if (/semestr/.test(t)) return 'semestral';
+  if (/\bmensal\b|\bmes\b/.test(t)) return 'mensal';
+  if (/\banual\b|\bano\b/.test(t)) return 'anual';
+  return null;
+}
+function divisaoAdjetivoRecuperacao(div) {
+  if (div && !divisaoEhRecuperacao(div)) {
+    const direto = _divisaoAdjetivoPeriodo(div.tipo) || _divisaoAdjetivoPeriodo(div.nome);
+    if (direto) return direto;
+  }
+  const normais = divisoesTurmaAtiva().filter(d => !divisaoEhRecuperacao(d));
+  for (const d of normais) {
+    const adjetivo = _divisaoAdjetivoPeriodo(d.tipo) || _divisaoAdjetivoPeriodo(d.nome);
+    if (adjetivo) return adjetivo;
+  }
+  // Sem nome nem tipo em nenhuma divisão normal, a quantidade de divisões
+  // indica o regime (2 semestres, 3 trimestres, 4 bimestres).
+  if (normais.length && normais.every(d => !d.nome && !d.tipo)) {
+    return { 2: 'semestral', 3: 'trimestral', 4: 'bimestral' }[normais.length] || null;
+  }
+  return null;
+}
+function divisaoNomeRecuperacao(div) {
+  if (divisaoEhRecuperacao(div)) return 'Recuperação final';
+  const adjetivo = divisaoAdjetivoRecuperacao(div);
+  return adjetivo ? `Recuperação ${adjetivo}` : 'Recuperação';
+}
+// Atualiza os rótulos estáticos do HTML (card de tipo e opções) conforme a
+// divisão selecionada no modal de avaliação / divisões da turma ativa.
+function divisoesAtualizarNomeRecuperacao() {
+  try {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const sel = document.getElementById ? document.getElementById('aval-tri') : null;
+    const div = (sel && sel.value !== '') ? divisaoPorValor(sel.value) : null;
+    const nome = divisaoNomeRecuperacao(div);
+    document.querySelectorAll('[data-nome-recuperacao]').forEach(el => { el.textContent = nome; });
+    const adjetivo = divisaoAdjetivoRecuperacao(div);
+    document.querySelectorAll('[data-nome-nota-divisao]').forEach(el => {
+      el.textContent = adjetivo ? `Nota ${adjetivo}` : 'Nota da divisão';
+    });
+    document.querySelectorAll('[data-nome-confirmar-nota-divisao]').forEach(el => {
+      el.textContent = adjetivo ? `Confirmar Nota ${adjetivo}` : 'Confirmar Nota da Divisão';
+    });
+    document.querySelectorAll('[data-nome-evolucao-divisao]').forEach(el => {
+      el.textContent = adjetivo ? `Evolução ${adjetivo}` : 'Evolução por Divisão';
+    });
+  } catch (_) { /* telas ainda não montadas */ }
+}
+
 function divisaoVigenciaTexto(div) {
   const fmt = iso => _divisoesIsoData(iso)
     ? new Date(_divisoesIsoData(iso) + 'T12:00:00').toLocaleDateString('pt-BR')
@@ -622,6 +685,7 @@ function divisoesPopularSelects() {
     sel.value = valores.includes(String(anterior)) ? anterior : String(padrao ?? valores[0]);
   });
   divisoesRenderChipsAulas();
+  divisoesAtualizarNomeRecuperacao();
 }
 
 // Chips de filtro da tela de aulas: um chip por divisão cadastrada no SIREDE.

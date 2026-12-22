@@ -2154,7 +2154,7 @@
         <div class="field"><label>Pontos</label><input id="aval-pontos" type="number" min="0.5" step="0.5" placeholder="Ex: 10"/></div>
         <div class="field">
           <label>Trimestre</label>
-          <select id="aval-tri" onchange="if (_isGrupoTipo(document.getElementById('aval-tipo').value)) _renderChecklistGrupo();">
+          <select id="aval-tri" onchange="divisoesAtualizarNomeRecuperacao(); if (_isGrupoTipo(document.getElementById('aval-tipo').value)) _renderChecklistGrupo();">
             <!-- Opções preenchidas por divisoes.js (nomes reais do SIREDE) -->
           </select>
         </div>
@@ -2184,7 +2184,7 @@
             <span>Média das sub-avaliações</span>
           </button>
           <button type="button" class="tipo-card tipo-card-rec" data-tipo="recuperacao" onclick="selecionarTipoAvaliacao(this)">
-            <strong>Recuperação</strong>
+            <strong data-nome-recuperacao>Recuperação</strong>
             <span>Linha completa</span>
           </button>
           <button type="button" class="tipo-card tipo-card-rec" data-tipo="confirmar_nota" onclick="selecionarTipoAvaliacao(this)" style="border-color:#7C3AED;background:#FAF5FF;">
@@ -2296,7 +2296,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
         </div>
         <div>
-          <div class="modal-title" style="color:#fff;font-size:15px;">Confirmar Nota Trimestral</div>
+          <div class="modal-title" style="color:#fff;font-size:15px;" data-nome-confirmar-nota-divisao>Confirmar Nota da Divisão</div>
           <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-top:1px;">A nota confirmada substituirá a soma calculada</div>
         </div>
       </div>
@@ -2344,8 +2344,8 @@
       <div class="field">
         <label>Tipo de avaliação</label>
         <select id="cnt-tipo" style="width:100%;padding:10px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:13px;color:var(--text);outline:none;">
-          <option value="trimestral">Nota Trimestral</option>
-          <option value="recuperacao">Recuperação</option>
+          <option value="trimestral" data-nome-nota-divisao>Nota da divisão</option>
+          <option value="recuperacao" data-nome-recuperacao>Recuperação</option>
           <option value="conselho">Conselho de Classe</option>
           <option value="outro">Outro</option>
         </select>
@@ -2621,7 +2621,7 @@
 
       <!-- Gráfico de evolução trimestral -->
       <div id="ficha-grafico-evolucao" style="margin-top:16px;padding:14px 16px;background:#FAFBFF;border:1.5px solid var(--border);border-radius:10px;display:none;">
-        <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:12px;">Evolução Trimestral</div>
+        <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:12px;" data-nome-evolucao-divisao>Evolução por Divisão</div>
         <svg id="ficha-svg-evolucao" viewBox="0 0 340 140" width="100%" style="display:block;overflow:visible;"></svg>
       </div>
     </div>

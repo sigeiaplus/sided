@@ -756,7 +756,7 @@ async function abrirFichaAluno(alunoId) {
         const n = mapNotas[av.id];
         const nota = n && !n.nao_realizado && n.nota !== null ? Number(n.nota).toFixed(1) : (n?.nao_realizado ? 'N.R.' : '—');
         const recPar = (n && n.recuperacao_paralela !== null && n.recuperacao_paralela !== undefined)
-          ? `<span style="font-size:10px;color:${Number(n.recuperacao_paralela) < 0 ? '#C0392B' : '#0F766E'};font-weight:600;"> ${Number(n.recuperacao_paralela) >= 0 ? '+' : ''}${Number(n.recuperacao_paralela).toFixed(1)} rec.par.</span>`
+          ? `<span style="font-size:10px;color:${Number(n.recuperacao_paralela) < 0 ? '#C0392B' : '#0F766E'};font-weight:600;"> ${Number(n.recuperacao_paralela) >= 0 ? '+' : ''}${Number(n.recuperacao_paralela).toFixed(1)} rec.</span>`
           : '';
         return `<tr><td style="padding:6px 0;color:var(--text);">${av.nome}</td><td style="text-align:right;font-weight:600;color:var(--text);">${nota}${recPar}</td></tr>`;
       }).join('');
@@ -784,12 +784,12 @@ async function abrirFichaAluno(alunoId) {
           </tr>
           ${linhasNotas}
           ${!isFundI && avRecup.length ? `
-          <tr><td colspan="2" style="padding:8px 0 4px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Recuperação</td></tr>
+          <tr><td colspan="2" style="padding:8px 0 4px;font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">${divisaoNomeRecuperacao(div)}</td></tr>
           ${avRecup.map(av => {
             const n = mapNotas[av.id];
             const nota = n && !n.nao_realizado && n.nota !== null ? Number(n.nota).toFixed(1) : 'Sem registros';
             return `<tr><td style="padding:4px 0;color:var(--text-muted);font-style:italic;">${av.nome}</td><td style="text-align:right;color:var(--text-muted);">${nota}</td></tr>`;
-          }).join('')}` : (!isFundI ? `<tr><td colspan="2" style="padding:8px 0 4px;font-size:11px;color:var(--text-muted);">Recuperação<br><span style="font-style:italic;">Sem registros</span></td></tr>` : '')}
+          }).join('')}` : (!isFundI ? `<tr><td colspan="2" style="padding:8px 0 4px;font-size:11px;color:var(--text-muted);">${divisaoNomeRecuperacao(div)}<br><span style="font-style:italic;">Sem registros</span></td></tr>` : '')}
         </table>
       </div>
     </div>`;
