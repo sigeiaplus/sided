@@ -233,7 +233,7 @@ async function carregarChamadaDeAulaEspecifica(aulaId, aulasOrdenadas) {
   // número da aula
   const numAula = aulasOrdenadas.findIndex(a => a.id === aulaData.id) + 1;
   document.getElementById('col-aula-label').textContent = `Aula ${numAula}`;
-  document.getElementById('chamada-total-alunos').textContent = alunosTurma.length;
+  document.getElementById('chamada-total-alunos').textContent = alunosAtivos(alunosTurma).length;
 
   const _tdId = turmaDisciplinaAtiva?.id;
   const _profId = JSON.parse(sessionStorage.getItem('prof_data') || '{}').id;
@@ -309,7 +309,7 @@ async function carregarChamadaDeAulaEspecifica(aulaId, aulasOrdenadas) {
 }
 
 function renderListaChamada(faltasPorAluno) {
-  document.getElementById('chamada-list').innerHTML = alunosTurma.map((a, i) => {
+  document.getElementById('chamada-list').innerHTML = alunosAtivos(alunosTurma).map((a, i) => {
     const presente = chamadaTemp[a.id];
     const justificada = !presente && !!_justificativasTemp[a.id];
     const abonada = !presente && !!_abonadasTemp[a.id];
@@ -620,14 +620,14 @@ async function salvarChamada() {
   // O bloqueio acompanha a divisão da DATA DA AULA (vigência do SIREDE).
   const tri = aulaAtual ? trimestreDeAula(aulaAtual.data) : detectarTrimestreAtual().tri;
   if (tri && await verificarBloqueio(tri)) return;
-  const rows = alunosTurma.map(a => _linhaChamadaAluno(aulaId, a));
+  const rows = alunosAtivos(alunosTurma).map(a => _linhaChamadaAluno(aulaId, a));
 
   // Salva a chamada de uma única aula: DELETE (limpa registros antigos) →
   // POST (grava os novos) → PATCH (marca status lecionada). Essas 3 etapas
   // têm que ser sequenciais entre si (não dá pra gravar antes de limpar),
   // mas aulas diferentes são independentes entre si e podem rodar em paralelo.
   async function _salvarChamadaDeAula(alvoId, linhas) {
-    await api(`chamadas?aula_id=eq.${alvoId}`, { method: 'DELETE' });
+    await api(`chamadas?aula_id=eq.${alvoId}&aluno_id=in.(${linhas.map(l => l.aluno_id).join(',')})`, { method: 'DELETE' });
     await api('chamadas', { method: 'POST', body: JSON.stringify(linhas) });
     await api(`aulas?id=eq.${alvoId}`, { method: 'PATCH', body: JSON.stringify({ status: 'lecionada' }) });
     chamadaCacheSet(alvoId, true);
@@ -653,7 +653,7 @@ async function salvarChamada() {
     // quando havia múltiplas aulas no mesmo dia.
     const tarefas = [_salvarChamadaDeAula(aulaId, rows)];
     outrasMesmoDia.forEach(outra => {
-      const rowsOutra = alunosTurma.map(a => _linhaChamadaAluno(outra.id, a));
+      const rowsOutra = alunosAtivos(alunosTurma).map(a => _linhaChamadaAluno(outra.id, a));
       tarefas.push(_salvarChamadaDeAula(outra.id, rowsOutra));
     });
     await Promise.all(tarefas);

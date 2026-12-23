@@ -22,6 +22,21 @@ function _paginaEstaVisivel(id) {
   return el.style.display !== 'none' && window.getComputedStyle(el).display !== 'none';
 }
 
+// SL ENCERRADA: matrícula encerrada por transferência ou encerramento do
+// ano letivo. Não edita nada do aluno; em chamada/avaliações ele fica
+// oculto, e a tag cinza aparece só no relatório geral.
+function alunoMatriculaEncerrada(aluno) {
+  const sit = String(aluno?.situacao_final || aluno?.situacao_cadastral || '').toLowerCase();
+  return /(encerr|conclu|transfer|aprovado|reprovado|reclassifica)/.test(sit);
+}
+function alunosAtivos(lista) {
+  return (lista || []).filter(a => !alunoMatriculaEncerrada(a));
+}
+function tagMatriculaEncerrada(aluno) {
+  if (!alunoMatriculaEncerrada(aluno)) return '';
+  return `<span style="margin-left:6px;background:#E5E7EB;color:#4B5563;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;vertical-align:middle;white-space:nowrap;">Matrícula encerrada</span>`;
+}
+
 function tagRemanejado(aluno) {
   if (!aluno || !aluno.remanejado) return '';
   return `<span style="margin-left:6px;background:#DCFCE7;color:#166534;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;vertical-align:middle;white-space:nowrap;">Remanejado</span>`;

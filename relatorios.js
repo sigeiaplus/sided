@@ -153,7 +153,7 @@ function renderRelatorio(dados, avalTri) {
       <td>
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="width:26px;height:26px;border-radius:50%;background:${r.abaixo?'#FEE2E2':'var(--purple-light)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:${r.abaixo?'#C0392B':'var(--purple)'};flex-shrink:0;">${r.aluno.nome_completo.charAt(0)}</div>
-          <span style="font-weight:600;color:${r.abaixo?'#C0392B':'var(--text)'};">${r.aluno.nome_completo}${tagRemanejado(r.aluno)}</span>
+          <span style="font-weight:600;color:${r.abaixo?'#C0392B':'var(--text)'};">${r.aluno.nome_completo}${tagRemanejado(r.aluno)}${tagMatriculaEncerrada(r.aluno)}</span>
         </div>
       </td>
       ${isFundI
@@ -369,7 +369,7 @@ function _renderRelatorioTotal(dados) {
       <td>
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="width:26px;height:26px;border-radius:50%;background:${r.abaixo?'#FEE2E2':'var(--purple-light)'};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:${r.abaixo?'#C0392B':'var(--purple)'};flex-shrink:0;">${r.aluno.nome_completo.charAt(0)}</div>
-          <span style="font-weight:600;color:${r.abaixo?'#C0392B':'var(--text)'};">${r.aluno.nome_completo}${tagRemanejado(r.aluno)}</span>
+          <span style="font-weight:600;color:${r.abaixo?'#C0392B':'var(--text)'};">${r.aluno.nome_completo}${tagRemanejado(r.aluno)}${tagMatriculaEncerrada(r.aluno)}</span>
         </div>
       </td>
       ${r.divs.map(d => `<td style="font-weight:600;color:${d.temDados?'var(--text)':'var(--text-muted)'};">${d.temDados ? Number(d.nota).toFixed(1) : '—'}${d.confirmada ? '<div style="font-size:9px;color:#1D4ED8;font-weight:700;">✎</div>' : ''}</td>`).join('')}
@@ -574,9 +574,11 @@ async function abrirFichaAluno(alunoId) {
     fichaTagEl.id = 'ficha-tag-remanejado';
     document.getElementById('ficha-aluno-nome').after(fichaTagEl);
   }
-  fichaTagEl.innerHTML = aluno.remanejado
+  fichaTagEl.innerHTML = (aluno.remanejado
     ? `<span style="display:inline-block;margin-top:6px;background:#DCFCE7;color:#166534;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">Remanejado</span>`
-    : '';
+    : '') + (alunoMatriculaEncerrada(aluno)
+    ? `<span style="display:inline-block;margin-top:6px;margin-left:6px;background:#E5E7EB;color:#4B5563;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">Matrícula encerrada</span>`
+    : '');
 
   // buscar todas as notas do aluno nessa turma
   const todasAvals = avaliacoesTurma;

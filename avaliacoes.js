@@ -523,7 +523,7 @@ async function abrirConfirmarNotaTrimestral() {
   const selAluno = document.getElementById('cnt-aluno');
   if (selAluno) {
     selAluno.innerHTML = '<option value="">Selecione o(a) aluno(a)...</option>' +
-      (alunosTurma || []).map(a => `<option value="${a.id}">${a.nome_completo}</option>`).join('');
+      alunosAtivos(alunosTurma || []).map(a => `<option value="${a.id}">${a.nome_completo}</option>`).join('');
   }
 
   // Limpar campos
@@ -1640,9 +1640,9 @@ async function abrirNotas(avalId) {
     Object.keys(recOutras).forEach(id => { somaTri[id] = _resultadoComRecuperacao(somaTri[id] || 0, recOutras[id]); });
   }
 
-  const alunosVisiveis = isRecup
+  const alunosVisiveis = alunosAtivos(isRecup
     ? _recListaVisivel(alunosTurma, mapNotas, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri, isRecupFinal ? mediaMin : undefined), null)
-    : [...alunosTurma];
+    : [...alunosTurma]);
 
   renderNotasAlunos(alunosVisiveis, mapNotas, somaTri, mediaMin, isRecup, totalTri, maxTri, isConfirmar);
   // Snapshot da grade carregada: Salvar tudo só habilita com alteração.
@@ -1700,7 +1700,7 @@ async function abrirNotasGrupo(grupoId) {
       <table class="relatorio-table" style="min-width:880px;">
         <thead><tr><th>Aluno</th>${headerCols}<th>${rotuloFinal}</th></tr></thead>
         <tbody>
-          ${alunosTurma.map(al => `
+          ${alunosAtivos(alunosTurma).map(al => `
             <tr>
               <td style="font-weight:600;">${al.nome_completo}${tagRemanejado(al)}</td>
               ${subAvals.map(sa => {
@@ -1717,7 +1717,7 @@ async function abrirNotasGrupo(grupoId) {
       </table>
     </div>`;
 
-  alunosTurma.forEach(al => atualizarTotalGrupoAluno(al.id));
+  alunosAtivos(alunosTurma).forEach(al => atualizarTotalGrupoAluno(al.id));
   SalvarDirty.observar('notas', 'notas-screen', 'btn-salvar-todas-notas', {
     ignorar: '#nota-padrao, #sel-incluir-aluno'
   });
@@ -2007,9 +2007,9 @@ async function abrirNotasAluno(alunoId) {
   const somaTri = window._somaTri || {};
   const divisaoDaAval = divisaoPorValor(avaliacaoAtiva.trimestre);
   const maxTri = divisaoValor(divisaoDaAval);
-  _mnaAlunoLista = isRecup
+  _mnaAlunoLista = alunosAtivos(isRecup
     ? _recListaVisivel(alunosTurma, window._mapNotas || {}, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri), alunosRecuperacaoExtra)
-    : [...alunosTurma];
+    : [...alunosTurma]);
 
   _mnaAlunoIdx = _mnaAlunoLista.findIndex(a => String(a.id) === String(alunoId));
   if (_mnaAlunoIdx < 0) _mnaAlunoIdx = 0;
@@ -2265,7 +2265,7 @@ async function salvarTodasNotas() {
   try {
     if (modoGrupoNotasAtivo && modoGrupoNotasAtivo.subAvals?.length) {
       for (const sub of modoGrupoNotasAtivo.subAvals) {
-        const rowsSub = alunosTurma.map(a => ({
+        const rowsSub = alunosAtivos(alunosTurma).map(a => ({
           avaliacao_id: sub.id,
           aluno_id: a.id,
           nota: document.getElementById(`gnota-${sub.id}-${a.id}`)?.value !== '' && document.getElementById(`gnota-${sub.id}-${a.id}`)?.value != null ? parseFloat(document.getElementById(`gnota-${sub.id}-${a.id}`)?.value) : null,
@@ -2298,7 +2298,7 @@ async function salvarTodasNotas() {
     }
 
     // pegar apenas alunos que têm campos na tela
-    const rows = alunosTurma
+    const rows = alunosAtivos(alunosTurma)
       .filter(a => document.getElementById(`nota-${a.id}`) !== null)
       .map(a => ({
         avaliacao_id: avaliacaoAtiva.id,
@@ -2314,7 +2314,7 @@ async function salvarTodasNotas() {
       const somaTri = window._somaTri || {};
       const profDataLocal = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
 
-      const upserts = alunosTurma.map(a => {
+      const upserts = alunosAtivos(alunosTurma).map(a => {
         const recEl = document.getElementById(`rec-${a.id}`);
         const notaFinalVal = recEl && recEl.value !== '' ? parseFloat(recEl.value) : null;
         return {
