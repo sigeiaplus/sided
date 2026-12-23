@@ -723,7 +723,9 @@ window.abrirModalAula = function(data) {
   _renderChipsHabilidadesAula();
   _fecharDropdownHabilidadesAula();
   if (editandoAulaId) {
-    _carregarHabilidadesDaAula(editandoAulaId);
+    // Habilidades chegam depois: viram base do Salvar se nada foi mexido.
+    _carregarHabilidadesDaAula(editandoAulaId)
+      .then(() => SalvarDirty.atualizarBaseSeIntocado('aula'));
   }
 
   const campoDisc = document.getElementById('aula-campo-disciplina');
@@ -746,6 +748,11 @@ window.abrirModalAula = function(data) {
   };
   document.getElementById('modal-aula').classList.add('open');
   atualizarCalendario('cal-aula');
+  // Snapshot do formulário preenchido; busca BNCC é ferramenta, não dado.
+  SalvarDirty.observar('aula', 'modal-aula', 'btn-salvar-aula', {
+    ignorar: '#aula-bncc',
+    extra: () => _habilidadesAulaSelecionadas.map(h => String(h.id)).sort().join(',')
+  });
 };
 
 // ─── 2. PATCH: salvarAula — vínculos de habilidades via aula_habilidades ────
@@ -835,8 +842,8 @@ window.salvarAula = async function() {
     alEl.textContent = `Erro ao salvar: ${PlanoVinculoAula.mensagemErro(e)}`;
     alEl.style.display = 'block';
   } finally {
-    btn.disabled = false;
     btn.textContent = textoOriginalBtn;
+    SalvarDirty.aplicar('aula');
   }
 };
 
@@ -1453,6 +1460,10 @@ window.abrirMultiAulas = async function() {
     document.getElementById('multi-aulas-alert').style.display = 'none';
     window._adicionarLinhaDataMulti();
     modal.classList.add('open');
+    SalvarDirty.observar('multi-aulas', 'modal-multi-aulas', 'btn-salvar-multi-aulas', {
+      ignorar: '#multi-aulas-bncc',
+      extra: () => _habilidadesMultiAulaSelecionadas.map(h => String(h.id)).sort().join(',')
+    });
   } catch(e) {
     console.error('[MultiAulas] abrirMultiAulas:', e);
     if (typeof mostrarErro === 'function') mostrarErro('Erro ao abrir multi aulas: ' + e.message);
@@ -1543,14 +1554,14 @@ window.salvarMultiAulas = async function() {
     if (typeof atualizarCalendario === 'function') atualizarCalendario('cal-aula');
     if (typeof mostrarToast === 'function') mostrarToast(`✓ ${criadas.length} aula${criadas.length > 1 ? 's' : ''} criada${criadas.length > 1 ? 's' : ''}!`);
 
-    btn.disabled = false;
     btn.textContent = 'Criar aulas';
+    SalvarDirty.rearmar('multi-aulas');
   } catch(e) {
     console.error('[MultiAulas] salvarMultiAulas:', e);
     alEl.textContent = 'Erro ao salvar as aulas: ' + e.message;
     alEl.style.display = 'block';
     const btn = document.getElementById('btn-salvar-multi-aulas');
-    if (btn) { btn.disabled = false; btn.textContent = 'Criar aulas'; }
+    if (btn) { btn.textContent = 'Criar aulas'; SalvarDirty.aplicar('multi-aulas'); }
   }
 };
 
@@ -2780,6 +2791,17 @@ function _nacMensagemErro(e) {
 
 const _nacRepMesmo = () => document.querySelector('#nac-reposicao-box .nac-rep');
 
+// Estado do painel fora de inputs, para o snapshot do botão Salvar/Criar
+// (SalvarDirty): modo, datas marcadas no calendário e habilidades BNCC.
+function _extraNovaAulaCalDirty() {
+  const mesmo = (_calAulasModo === 'mesmo' && _nacMesmoBncc)
+    ? _nacMesmoBncc.getSelecionadas().map(h => String(h.id)).sort().join(',') : '';
+  const individual = _calAulasModo !== 'individual' ? '' : Object.keys(_nacIndBncc).sort()
+    .map(iso => iso + '=' + _nacIndBncc[iso].getSelecionadas().map(h => String(h.id)).sort().join(','))
+    .join('|');
+  return [_calAulasModo, _calAulasDatasNovaAula.slice().sort().join(','), mesmo, individual].join('::');
+}
+
 let _nacMesmoBncc = null; // seletor do modo "Mesmo conteúdo"
 let _nacIndBncc = {};     // iso -> seletor de cada data (modo "Individual por data")
 
@@ -2842,6 +2864,19 @@ function abrirPainelNovaAulaCal() {
   // Reposição do modo "Mesmo conteúdo": re-renderiza desmarcada a cada abertura
   const repBox = document.getElementById('nac-reposicao-box');
   if (repBox) repBox.innerHTML = ReposicaoReferente.html();
+
+  // Snapshot do painel: vazio = Criar desabilitado; tema/conteúdo retidos de
+  // uma abertura anterior (registro ainda não salvo, já com dado) habilitam.
+  SalvarDirty.observar('nova-aula-cal', 'painel-nova-aula-cal', 'btn-salvar-nova-aula-cal', {
+    extra: _extraNovaAulaCalDirty,
+    novo: true,
+    temDados: () => !!(
+      document.getElementById('nac-tema')?.value.trim() ||
+      document.getElementById('nac-conteudo')?.value.trim() ||
+      [...document.querySelectorAll('#painel-nova-aula-form-individual .nac-ind-tema, #painel-nova-aula-form-individual .nac-ind-conteudo')]
+        .some(el => el.value.trim())
+    )
+  });
 }
 
 // Modo "Mesmo conteúdo": escolheu um plano → preenche tema e habilidades do painel
@@ -2929,6 +2964,9 @@ async function abrirPainelEditarAulaCal(aula) {
   } catch (e) {
     console.error('[AULAS] Erro ao carregar habilidades da aula:', e);
   }
+  // Edição carregada (inclusive BNCC): vira a base — Salvar alterações só
+  // habilita se mexer em algo, e desabilita se voltar ao original.
+  if (_nacEditandoId === aula.id) SalvarDirty.rearmar('nova-aula-cal', { novo: false });
 }
 window.abrirPainelEditarAulaCal = abrirPainelEditarAulaCal;
 
@@ -2990,8 +3028,8 @@ async function salvarEdicaoAulaCal() {
     alertEl.textContent = `Erro ao salvar: ${_nacMensagemErro(e)}`;
     alertEl.style.display = 'block';
   } finally {
-    btn.disabled = false;
     btn.textContent = _nacEditandoId ? 'Salvar alterações' : 'Criar aula';
+    SalvarDirty.aplicar('nova-aula-cal');
   }
 }
 
@@ -3195,8 +3233,8 @@ async function salvarNovaAulaCal() {
       : 'Erro ao criar aula(s). Tente novamente.';
     alertEl.style.display = 'block';
   } finally {
-    btn.disabled = false;
     btn.textContent = 'Criar aula';
+    SalvarDirty.aplicar('nova-aula-cal');
   }
 }
 

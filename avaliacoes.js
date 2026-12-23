@@ -478,6 +478,17 @@ async function abrirConfirmarNotaTrimestral() {
   document.getElementById('cnt-btn-remover').style.display = 'none';
 
   document.getElementById('modal-confirmar-nota-tri').classList.add('open');
+  // Salvar só com alteração E válido (nota + justificativa + aluno).
+  // Aluno/divisão são contexto de navegação, não dado salvo: fora do snapshot.
+  SalvarDirty.observar('confirmar-nota', 'modal-confirmar-nota-tri', 'cnt-btn-salvar', {
+    ignorar: '#cnt-aluno, #cnt-tri',
+    valido: () => {
+      const nota = parseFloat(document.getElementById('cnt-nota').value);
+      const just = document.getElementById('cnt-justificativa').value.trim();
+      return !isNaN(nota) && nota >= 0 && just.length >= 5 &&
+        !!document.getElementById('cnt-aluno')?.value;
+    }
+  });
 }
 
 function cntSelecionarAluno(alunoId, nomeAluno) {
@@ -550,10 +561,13 @@ async function cnt_atualizarSoma() {
     btnRemover.style.display = 'inline-flex';
     document.getElementById('cnt-nota').value = reg.nota_final;
     document.getElementById('cnt-justificativa').value = reg.justificativa;
+    SalvarDirty.rearmar('confirmar-nota'); // nota já salva = base, sem alteração
     cnt_validar();
   } else {
     notaConfAtual.style.display = 'none';
     btnRemover.style.display = 'none';
+    SalvarDirty.rearmar('confirmar-nota');
+    cnt_validar();
   }
 }
 
@@ -567,8 +581,8 @@ function cnt_validar() {
 
   const valido = !isNaN(nota) && nota >= 0 && just.length >= 5 && alunoId;
 
-  btnSalvar.disabled = !valido;
-  btnSalvar.style.opacity = valido ? '1' : '0.5';
+  // Válido não basta: precisa ter alterado em relação ao que foi carregado.
+  SalvarDirty.verificar('confirmar-nota');
 
   if (!isNaN(nota) && alunoId && document.getElementById('cnt-soma-wrap').style.display !== 'none') {
     const max = divisaoValorDe(tri);
@@ -625,6 +639,8 @@ async function cnt_salvar() {
     updated_at           : new Date().toISOString()
   };
 
+  const btnCnt = document.getElementById('cnt-btn-salvar');
+  if (btnCnt) { btnCnt.disabled = true; btnCnt.setAttribute('aria-busy', 'true'); }
   try {
     const payloadFinal = await divisoesComDivisaoId('notas_confirmadas', payload, divisaoCnt);
     const res = await _gravarNotasConfirmadas(payloadFinal);
@@ -638,6 +654,8 @@ async function cnt_salvar() {
     alertEl.textContent = _erroRestricaoDivisao(e, divisaoCnt, 'notas_confirmadas')
       || ('Erro: ' + (e?.message || JSON.stringify(e) || 'Tente novamente.'));
     alertEl.style.display = 'block';
+  } finally {
+    SalvarDirty.aplicar('confirmar-nota');
   }
 }
 
@@ -1108,13 +1126,21 @@ async function abrirModalAvaliacao(data) {
   else triSelect.title = '';
 
   document.getElementById('modal-avaliacao').classList.add('open');
+  // Snapshot depois de preencher tudo (inclusive checklist do grupo):
+  // nova vazia ou edição sem mexer = salvar desabilitado.
+  SalvarDirty.observar('avaliacao', 'modal-avaliacao', 'btn-salvar-aval', {
+    extra: () => _isGrupoTipo(document.getElementById('aval-tipo').value)
+      ? grupoComposicaoSelecionada.slice().sort().join(',') : ''
+  });
 }
 
 function editarAvaliacao(id) { abrirModalAvaliacao(avaliacoesTurma.find(a => a.id === id)); }
 
 async function salvarAvaliacao() {
   const btn = document.getElementById('btn-salvar-aval');
+  if (!btn || btn.disabled) return;
   btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
   const alEl = document.getElementById('aval-alert');
   alEl.style.display = 'none';
   const nome = document.getElementById('aval-nome').value.trim();
@@ -1122,12 +1148,12 @@ async function salvarAvaliacao() {
   const tipo = document.getElementById('aval-tipo').value;
   const dataAval = document.getElementById('aval-data').value || null;
   const observacoes = document.getElementById('aval-observacoes').value.trim() || null;
-  if (tipo !== 'confirmar_nota' && (!nome || !pontos)) { alEl.textContent = 'Preencha nome e pontos.'; alEl.style.display = 'block'; btn.disabled = false; return; }
-  if (!_isGrupoTipo(tipo) && tipo !== 'confirmar_nota' && !dataAval) { alEl.textContent = 'Preencha a data da avaliação.'; alEl.style.display = 'block'; btn.disabled = false; return; }
+  if (tipo !== 'confirmar_nota' && (!nome || !pontos)) { alEl.textContent = 'Preencha nome e pontos.'; alEl.style.display = 'block'; SalvarDirty.aplicar('avaliacao'); return; }
+  if (!_isGrupoTipo(tipo) && tipo !== 'confirmar_nota' && !dataAval) { alEl.textContent = 'Preencha a data da avaliação.'; alEl.style.display = 'block'; SalvarDirty.aplicar('avaliacao'); return; }
   if (_isGrupoTipo(tipo) && !grupoComposicaoSelecionada.length) {
     alEl.textContent = 'Selecione ao menos uma sub-avaliação para o grupo.';
     alEl.style.display = 'block';
-    btn.disabled = false;
+    SalvarDirty.aplicar('avaliacao');
     return;
   }
 
@@ -1135,7 +1161,7 @@ async function salvarAvaliacao() {
   const fieldDisc = document.getElementById('aval-field-disciplina');
   const isFundI = fieldDisc && fieldDisc.style.display !== 'none';
   const disciplina = isFundI ? document.getElementById('aval-disciplina').value : null;
-  if (isFundI && !disciplina && tipo !== 'confirmar_nota') { alEl.textContent = 'Selecione a disciplina.'; alEl.style.display = 'block'; btn.disabled = false; return; }
+  if (isFundI && !disciplina && tipo !== 'confirmar_nota') { alEl.textContent = 'Selecione a disciplina.'; alEl.style.display = 'block'; SalvarDirty.aplicar('avaliacao'); return; }
 
   // Validação: em Fundamental I o teto por disciplina é o valor da divisão
   // cadastrado no SIREDE (antes era um 30 fixo). Sem valor cadastrado, a
@@ -1158,7 +1184,7 @@ async function salvarAvaliacao() {
     if (limiteDivisao != null && totalPontosDisc + pontos > limiteDivisao) {
       alEl.textContent = `Erro: a disciplina "${disciplina}" já tem ${totalPontosDisc} pts nesta divisão. O máximo configurado no SIREDE é ${limiteDivisao} pts.`;
       alEl.style.display = 'block';
-      btn.disabled = false;
+      SalvarDirty.aplicar('avaliacao');
       return;
     }
   }
@@ -1170,15 +1196,15 @@ async function salvarAvaliacao() {
   if (!divisaoSalvar) {
     alEl.textContent = 'Selecione uma divisão cadastrada no SIREDE.';
     alEl.style.display = 'block';
-    btn.disabled = false;
+    SalvarDirty.aplicar('avaliacao');
     return;
   }
   // Salvar/editar respeitam o fechamento da divisão (e a da origem, ao mover).
-  if (await verificarBloqueio(triSalvar)) { btn.disabled = false; return; }
+  if (await verificarBloqueio(triSalvar)) { SalvarDirty.aplicar('avaliacao'); return; }
   if (editandoAvalId) {
     const original = avaliacoesTurma.find(a => String(a.id) === String(editandoAvalId));
     if (original && String(original.trimestre) !== String(triSalvar) && await verificarBloqueio(original.trimestre)) {
-      btn.disabled = false;
+      SalvarDirty.aplicar('avaliacao');
       return;
     }
   }
@@ -1263,7 +1289,7 @@ async function salvarAvaliacao() {
     alEl.textContent = claro || `Erro ao salvar. ${e?.message || ''}`.trim();
     alEl.style.display = 'block';
   }
-  btn.disabled = false;
+  SalvarDirty.aplicar('avaliacao');
 }
 
 async function excluirAvaliacao(id) {
@@ -1376,7 +1402,13 @@ function _recRerender(mapa) {
   const mediaMin = isFinal ? mediaMinimaAnualTurmaAtiva() : _mediaMinimaRecuperacao(divisaoDaAval);
   const somaTri = window._somaTri || {};
   const lista = _recListaVisivel(alunosTurma, mapa, _alunosElegiveisRecuperacao(divisaoDaAval, somaTri, isFinal ? mediaMin : undefined), alunosRecuperacaoExtra);
+  // Incluir/remover aluno já grava o motivo na hora: se não havia edição
+  // pendente na grade, a nova lista vira a base (botão segue desabilitado);
+  // se havia, mantém a base antiga e o botão continua habilitado.
+  const _sdAlteradoAntes = SalvarDirty.estaAlterado('notas');
   renderNotasAlunos(lista, mapa, somaTri, mediaMin, true, 0, maxTri);
+  if (!_sdAlteradoAntes) SalvarDirty.rearmar('notas');
+  else SalvarDirty.verificar('notas');
 }
 
 // Acrescenta o registro em `notas.motivos` e liga/desliga `excluido_rec` sem
@@ -1540,6 +1572,11 @@ async function abrirNotas(avalId) {
     : [...alunosTurma];
 
   renderNotasAlunos(alunosVisiveis, mapNotas, somaTri, mediaMin, isRecup, totalTri, maxTri, isConfirmar);
+  // Snapshot da grade carregada: Salvar tudo só habilita com alteração.
+  // Nota padrão e seletor de inclusão são ferramentas, não dado da grade.
+  SalvarDirty.observar('notas', 'notas-screen', 'btn-salvar-todas-notas', {
+    ignorar: '#nota-padrao, #sel-incluir-aluno'
+  });
 
   setTimeout(() => configurarNavegacaoNotas(), 100);
 }
@@ -1608,6 +1645,9 @@ async function abrirNotasGrupo(grupoId) {
     </div>`;
 
   alunosTurma.forEach(al => atualizarTotalGrupoAluno(al.id));
+  SalvarDirty.observar('notas', 'notas-screen', 'btn-salvar-todas-notas', {
+    ignorar: '#nota-padrao, #sel-incluir-aluno'
+  });
 }
 
 function atualizarTotalGrupoAluno(alunoId) {
@@ -1955,6 +1995,7 @@ async function renderModalNotasAluno() {
 
     if (!avalisTri.length) {
       el.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted);">Nenhuma avaliação neste trimestre.</div>';
+      SalvarDirty.observar('notas-aluno', 'modal-notas-aluno', 'mna-btn-salvar', { ignorar: '#mna-select-aluno' });
       return;
     }
 
@@ -1978,6 +2019,10 @@ async function renderModalNotasAluno() {
       </div>`;
     }).join('');
 
+    // Snapshot das notas deste aluno: salvar/avançar só com alteração.
+    // O seletor de aluno é navegação, não dado.
+    SalvarDirty.observar('notas-aluno', 'modal-notas-aluno', 'mna-btn-salvar', { ignorar: '#mna-select-aluno' });
+
     // Focar no campo da avaliação ativa
     setTimeout(() => {
       const inp = document.getElementById(`mna-nota-${avaliacaoAtiva.id}`);
@@ -1986,6 +2031,7 @@ async function renderModalNotasAluno() {
 
   } catch(e) {
     el.innerHTML = `<div style="color:#DC2626;text-align:center;padding:24px;">Erro ao carregar notas.</div>`;
+    SalvarDirty.observar('notas-aluno', 'modal-notas-aluno', 'mna-btn-salvar', { ignorar: '#mna-select-aluno' });
   }
 }
 
@@ -2022,8 +2068,12 @@ async function salvarNotasAluno(avancar = false) {
       });
       // Sincronizar input na tela principal se existir
       const mainInp = document.getElementById(`nota-${aluno.id}`);
-      if (mainInp && String(aval.id) === String(avaliacaoAtiva.id))
+      if (mainInp && String(aval.id) === String(avaliacaoAtiva.id)) {
         mainInp.value = val !== null ? val : '';
+        // Já foi salvo por aqui: atualiza a base só deste campo na grade,
+        // sem apagar outras alterações pendentes dela.
+        SalvarDirty.atualizarCampo('notas', mainInp);
+      }
     });
 
     await Promise.all(saves);
@@ -2041,13 +2091,15 @@ async function salvarNotasAluno(avancar = false) {
     if (avancar && _mnaAlunoIdx < _mnaAlunoLista.length - 1) {
       _mnaAlunoIdx++;
       document.getElementById('mna-select-aluno').value = _mnaAlunoIdx;
-      await renderModalNotasAluno();
+      await renderModalNotasAluno(); // novo aluno = novo snapshot
+    } else {
+      SalvarDirty.rearmar('notas-aluno'); // último aluno: o salvo vira a base
     }
   } catch(e) {
     if (typeof mostrarErro === 'function') mostrarErro('Erro ao salvar notas: ' + e.message);
     else mostrarToast('Erro ao salvar notas: ' + e.message);
   } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Salvar e avançar'; }
+    if (btn) { btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Salvar e avançar'; SalvarDirty.aplicar('notas-aluno'); }
   }
 }
 
@@ -2133,8 +2185,8 @@ async function salvarTodasNotas() {
   btn.textContent = 'Salvando...';
 
   const resetBtn = () => {
-    btn.disabled = false;
     btn.innerHTML = btnOriginalHTML;
+    SalvarDirty.aplicar('notas'); // reabilita só se ainda houver alteração
   };
 
   try {
@@ -2167,6 +2219,7 @@ async function salvarTodasNotas() {
       }
 
       mostrarToast('Grupo salvo com sucesso!');
+      SalvarDirty.rearmar('notas'); // o que está na grade agora é o salvo
       setTimeout(() => { resetBtn(); voltarAvaliacoes(); }, 900);
       return;
     }
@@ -2261,6 +2314,7 @@ async function salvarTodasNotas() {
     const chaveAval = turmaAtiva.id + '::avaliacoes';
     Object.keys(_cache).forEach(k => { if (k === chaveAval) delete _cache[k]; });
     mostrarToastNotas();
+    SalvarDirty.rearmar('notas'); // grade salva = nova base, botão desabilita
     resetBtn();
   } catch (e) {
     console.error('Erro ao salvar notas:', e);

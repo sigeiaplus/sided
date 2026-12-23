@@ -1321,7 +1321,7 @@
 
               <div id="painel-nova-aula-form-individual" style="display:none;flex-direction:column;gap:10px;max-height:320px;overflow-y:auto;"></div>
 
-              <button id="btn-salvar-nova-aula-cal" onclick="salvarNovaAulaCal()" style="padding:10px;border-radius:8px;background:var(--purple);color:#fff;border:none;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Criar aula</button>
+              <button id="btn-salvar-nova-aula-cal" onclick="salvarNovaAulaCal()" disabled style="padding:10px;border-radius:8px;background:var(--purple);color:#fff;border:none;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Criar aula</button>
             </div>
 
           </div>
@@ -1481,7 +1481,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:8px;">
           <div style="font-size:12px;color:var(--text-muted);font-style:italic;" id="chamada-status-label"></div>
           <div id="btn-salvar-chamada-wrap" style="display:none;">
-            <button class="btn-new orange" onclick="salvarChamada()" style="display:flex;align-items:center;gap:7px;">
+            <button class="btn-new orange" id="btn-salvar-chamada" onclick="salvarChamada()" disabled style="display:flex;align-items:center;gap:7px;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
               Salvar
             </button>
@@ -1970,7 +1970,7 @@
 
       <!-- Botão salvar tudo -->
       <div style="display:flex;justify-content:flex-end;margin-top:20px;">
-        <button onclick="salvarTodasNotas()" id="btn-salvar-todas-notas" class="btn-new orange" style="padding:12px 28px;font-size:14px;">
+        <button onclick="salvarTodasNotas()" id="btn-salvar-todas-notas" class="btn-new orange" disabled style="padding:12px 28px;font-size:14px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
           Salvar tudo
         </button>
@@ -2163,7 +2163,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="fecharModal('modal-aula')">Cancelar</button>
-      <button class="btn-save" id="btn-salvar-aula" onclick="salvarAula()">Salvar aula</button>
+      <button class="btn-save" id="btn-salvar-aula" onclick="salvarAula()" disabled>Salvar aula</button>
     </div>
   </div>
 </div>
@@ -2238,7 +2238,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="fecharModal('modal-avaliacao')">Cancelar</button>
-      <button class="btn-save" id="btn-salvar-aval" onclick="salvarAvaliacao()">Salvar avaliação</button>
+      <button class="btn-save" id="btn-salvar-aval" onclick="salvarAvaliacao()" disabled>Salvar avaliação</button>
     </div>
   </div>
 </div>
@@ -2283,7 +2283,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="fecharJustificarFalta()">Cancelar</button>
-      <button class="btn-save" onclick="salvarJustificativaFalta()">Salvar Justificativa</button>
+      <button class="btn-save" id="btn-salvar-justificativa" onclick="salvarJustificativaFalta()" disabled>Salvar Justificativa</button>
     </div>
   </div>
 </div>
@@ -2316,7 +2316,7 @@
     <div id="mna-lista" class="modal-body" style="overflow-y:auto;flex:1;padding:16px 20px;"></div>
     <div class="modal-footer" style="padding:14px 20px;flex-shrink:0;">
       <button class="btn-cancel" onclick="fecharModal('modal-notas-aluno')">Fechar</button>
-      <button onclick="salvarNotasAluno(true)" id="mna-btn-salvar" style="padding:10px 22px;border-radius:9px;border:none;background:#FF8C38;color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">
+      <button onclick="salvarNotasAluno(true)" id="mna-btn-salvar" disabled style="padding:10px 22px;border-radius:9px;border:none;background:#FF8C38;color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
         Salvar e avançar
       </button>
@@ -2572,6 +2572,7 @@
 <script src="/api.js"></script>
 <script src="/state.js"></script>
 <script src="/ui.js"></script>
+<script src="/salvar-dirty.js"></script>
 <script src="/context-guard.js"></script>
 <script src="/router.js"></script>
 <script src="/utils.js"></script>
@@ -3034,7 +3035,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="fecharModal('modal-multi-aulas')">Cancelar</button>
-      <button class="btn-save" id="btn-salvar-multi-aulas" onclick="salvarMultiAulas()"
+      <button class="btn-save" id="btn-salvar-multi-aulas" onclick="salvarMultiAulas()" disabled
         style="background:#0F766E;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
         Criar aulas

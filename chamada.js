@@ -8,6 +8,17 @@ let _justificativasTemp = {}; // { alunoId: { tipo, detalhes, observacoes } }
 let _justAlunoAtivo = null; // aluno cuja justificativa está sendo editada no modal
 let _abonadasTemp = {}; // { alunoId: true } — falta registrada mas fora do contador
 
+// Estado da chamada fora de inputs, para o snapshot do botão Salvar
+// (SalvarDirty): presença + justificativa + abono de cada aluno.
+function _extraChamadaDirty() {
+  return alunosTurma.map(a => [
+    a.id,
+    chamadaTemp[a.id] ? 'P' : 'F',
+    _justificativasTemp[a.id] ? JSON.stringify(_justificativasTemp[a.id]) : '',
+    _abonadasTemp[a.id] ? 'A' : ''
+  ].join(':')).join('|');
+}
+
 // ── DIA DA SEMANA NA CHAMADA ─────────────────────────────────────────────────
 function _atualizarDiaSemChamada(dataISO) {
   const el = document.getElementById('chamada-dia-semana');
@@ -284,6 +295,17 @@ async function carregarChamadaDeAulaEspecifica(aulaId, aulasOrdenadas) {
   const toggle = document.getElementById('toggle-todos');
   toggle.checked = todosPresentes;
   atualizarToggleVisual(todosPresentes);
+
+  // Snapshot da chamada carregada. Já salva: Salvar só com alteração
+  // (marcar falta e voltar desabilita de novo). Ainda não salva: nasce
+  // habilitado, pois já há dado (presenças) para registrar.
+  // A descrição da aula fica fora da raiz de propósito: salvarChamada()
+  // não a grava, então editá-la não pode habilitar/desabilitar o Salvar.
+  SalvarDirty.observar('chamada', 'chamada-secao', 'btn-salvar-chamada', {
+    extra: _extraChamadaDirty,
+    novo: !jaSalva,
+    temDados: () => alunosTurma.length > 0
+  });
 }
 
 function renderListaChamada(faltasPorAluno) {
@@ -508,6 +530,7 @@ function abrirJustificarFalta(alunoId) {
   alertEl.textContent = '';
 
   document.getElementById('modal-justificar-falta').classList.add('open');
+  SalvarDirty.observar('justificativa', 'modal-justificar-falta', 'btn-salvar-justificativa');
 }
 
 function fecharJustificarFalta() {
@@ -556,6 +579,7 @@ function salvarJustificativaFalta() {
 
   renderListaChamada(_faltasPorAlunoAtual);
   renderizarFaltosos();
+  SalvarDirty.verificar('chamada'); // justificativa/abono = alteração da chamada
 }
 
 // Monta a linha de `chamadas` para um aluno, incluindo os campos de
@@ -635,6 +659,8 @@ async function salvarChamada() {
     await Promise.all(tarefas);
 
     cacheSalvar(turmaAtiva.id, 'aulas', aulasTurma);
+    document.getElementById('chamada-status-label').textContent = '✓ Chamada já registrada anteriormente.';
+    SalvarDirty.rearmar('chamada', { novo: false }); // salva: só reabilita com alteração
     mostrarToastChamada(outrasMesmoDia.length);
   } catch (e) {
     console.error('[CHAMADA] Erro ao salvar:', e);
@@ -642,8 +668,8 @@ async function salvarChamada() {
   }
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
-    btn.disabled = false;
     btn.removeAttribute('aria-busy');
+    SalvarDirty.aplicar('chamada');
   }
 }
 
