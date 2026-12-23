@@ -332,7 +332,7 @@ async function sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri)
       (notasPorAluno[k] = notasPorAluno[k] || []).push(n);
     });
     const existentes = await api(
-      `notas_confirmadas?turma_disciplina_id=eq.${turmaDisciplinaId}&divisao_id=eq.${encodeURIComponent(divisao.id)}&aluno_id=in.(${ids.join(',')})&select=aluno_id,justificativa`
+      `notas_confirmadas?turma_disciplina_id=eq.${turmaDisciplinaId}&divisao_id=eq.${encodeURIComponent(divisao.id)}&aluno_id=in.(${ids.join(',')})&select=aluno_id,justificativa,nota_final`
     ) || [];
     const existentesPorAluno = {};
     existentes.forEach(r => { existentesPorAluno[String(r.aluno_id)] = r; });
@@ -340,11 +340,25 @@ async function sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri)
     const professorId = td.professor_id || profData.id || null;
     const agora = new Date().toISOString();
     const registros = [];
+    const alterados = [];
     ids.forEach(alunoId => {
       const notasAluno = notasPorAluno[alunoId] || [];
       const existente = existentesPorAluno[alunoId];
       if (!notasAluno.length && !existente) return;
       const calc = _calcularNotaFinalDivisao(avais, notasAluno);
+      // Alteração de nota oficial EXISTENTE de divisão normal: depois de
+      // gravar, a recuperação final registrada é excluída. Primeiro
+      // lançamento (sem registro anterior) e divisão de recuperação
+      // final não excluem.
+      if (existente && !divisaoEhRecuperacao(divisao) &&
+          existente.nota_final !== null && existente.nota_final !== undefined &&
+          Math.abs(Number(existente.nota_final) - Number(calc.final.toFixed(2))) > 0.005) {
+        alterados.push({
+          aluno_id: alunoId,
+          nota_anterior: Number(existente.nota_final),
+          nota_nova: Number(calc.final.toFixed(2)),
+        });
+      }
       registros.push({
         turma_id: td.turma_id || turmaAtiva?.id || null,
         turma_disciplina_id: turmaDisciplinaId,
@@ -362,6 +376,9 @@ async function sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri)
     });
     if (!registros.length) return;
     await _gravarNotasConfirmadas(registros);
+    // Nota nova já gravada: exclui a recuperação final que ficou
+    // desatualizada e avisa o usuário (sucesso ou erro).
+    await _excluirRecuperacaoFinalAposAlteracao(alterados, turmaDisciplinaId, divisao.id);
   } catch (e) {
     console.error('[notas_confirmadas] Erro ao sincronizar:', e);
   }
@@ -371,6 +388,48 @@ async function sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri)
 async function sincronizarIntegracaoDivisao(alunoIds, turmaDisciplinaId, tri) {
   await sincronizarTotalTrimestreLote(alunoIds, turmaDisciplinaId, tri);
   await sincronizarNotasConfirmadasLote(alunoIds, turmaDisciplinaId, tri);
+}
+
+// Nota oficial de divisão normal alterada => a recuperação final já
+// registrada do aluno/disciplina é excluída automaticamente (servidor,
+// ação "excluir-por-alteracao-nota") e o usuário é avisado. Só entram
+// alunos cuja nota EXISTENTE mudou (quem chama compara anterior/nova);
+// falha num aluno não para os seguintes e vira aviso de erro, porque a
+// nota já foi salva e a recuperação pode ter ficado desatualizada.
+async function _excluirRecuperacaoFinalAposAlteracao(alterados, turmaDisciplinaId, divisaoId) {
+  const lista = (alterados || []).filter(a => a && a.aluno_id != null);
+  if (!lista.length || !turmaDisciplinaId) return;
+  if (typeof excluirRecuperacaoFinalPorAlteracaoDeNota !== 'function') return;
+  let excluidas = 0;
+  const falhas = [];
+  for (const a of lista) {
+    try {
+      const r = await excluirRecuperacaoFinalPorAlteracaoDeNota({
+        aluno_id: a.aluno_id,
+        turma_disciplina_id: turmaDisciplinaId,
+        divisao_id: divisaoId || null,
+        nota_anterior: a.nota_anterior,
+        nota_nova: a.nota_nova,
+      });
+      excluidas += Number(r?.excluidas || 0);
+    } catch (e) {
+      const aluno = (typeof alunosTurma !== 'undefined' ? alunosTurma : [])
+        .find(x => String(x.id) === String(a.aluno_id));
+      falhas.push(`${aluno?.nome_completo || aluno?.nome || a.aluno_id}: ${e.message || e}`);
+    }
+  }
+  // O aviso espera o toast de "salvo" de quem chamou terminar (toast é
+  // único na tela; mostrar já apagaria um dos dois).
+  const avisar = () => {
+    if (typeof mostrarToast !== 'function') return;
+    if (falhas.length) {
+      mostrarToast(`A nota foi salva, mas a recuperação final registrada não foi excluída para ${falhas.length} aluno(s) e pode estar desatualizada: ${falhas.join(' | ')}`, 'erro');
+    } else if (excluidas > 0) {
+      mostrarToast(`Nota alterada: a recuperação final registrada de ${excluidas} aluno(s) foi excluída automaticamente. Lance a recuperação de novo se ainda for necessária.`);
+    }
+  };
+  if (excluidas > 0 || falhas.length) setTimeout(avisar, 2600);
+  return { excluidas, falhas };
 }
 
 async function _inicializarFiltroDiscAval() {
@@ -642,9 +701,23 @@ async function cnt_salvar() {
   const btnCnt = document.getElementById('cnt-btn-salvar');
   if (btnCnt) { btnCnt.disabled = true; btnCnt.setAttribute('aria-busy', 'true'); }
   try {
+    // Nota oficial anterior desta divisão, para saber se houve alteração
+    // (primeiro lançamento não exclui a recuperação final registrada).
+    let notaAnteriorCnt = null;
+    if (payload.turma_disciplina_id && !divisaoEhRecuperacao(divisaoCnt)) {
+      const jaCnt = await api(
+        `notas_confirmadas?aluno_id=eq.${encodeURIComponent(alunoId)}&turma_disciplina_id=eq.${encodeURIComponent(payload.turma_disciplina_id)}&divisao_id=eq.${encodeURIComponent(divisaoCnt.id)}&select=nota_final&limit=1`
+      ) || [];
+      notaAnteriorCnt = jaCnt[0]?.nota_final ?? null;
+    }
     const payloadFinal = await divisoesComDivisaoId('notas_confirmadas', payload, divisaoCnt);
     const res = await _gravarNotasConfirmadas(payloadFinal);
     console.log('[CNT] Salvo:', res);
+    if (notaAnteriorCnt !== null && Math.abs(Number(notaAnteriorCnt) - nota) > 0.005) {
+      await _excluirRecuperacaoFinalAposAlteracao(
+        [{ aluno_id: alunoId, nota_anterior: Number(notaAnteriorCnt), nota_nova: nota }],
+        payload.turma_disciplina_id, divisaoCnt.id);
+    }
     const rotuloDiv = divisaoRotuloValor(tri);
     mostrarToast(`✓ Nota ${nota} confirmada para ${aluno?.nome_completo?.split(' ')[0] || 'aluno(a)'} em ${rotuloDiv || 'divisão ' + tri}.`);
     fecharModal('modal-confirmar-nota-tri');
@@ -2286,6 +2359,20 @@ async function salvarTodasNotas() {
 
       if (confirmadas.length) {
         await _gravarNotasConfirmadas(confirmadas);
+        // Nota Final de divisão normal alterada (anterior em
+        // recuperacao_paralela da grade carregada): exclui a recuperação
+        // final registrada e avisa. Primeiro lançamento não exclui.
+        if (tdNotaFinal && divAval && !divisaoEhRecuperacao(divAval)) {
+          const alteradosNF = confirmadas
+            .map(c => ({
+              aluno_id: c.aluno_id,
+              nota_anterior: (window._mapNotas || {})[c.aluno_id]?.recuperacao_paralela ?? null,
+              nota_nova: c.nota_final,
+            }))
+            .filter(a => a.nota_anterior !== null &&
+              Math.abs(Number(a.nota_anterior) - Number(a.nota_nova)) > 0.005);
+          await _excluirRecuperacaoFinalAposAlteracao(alteradosNF, tdNotaFinal, divAval.id);
+        }
       }
 
       // Mantém o total interno coerente com as notas lançadas (sem depender
@@ -2436,8 +2523,23 @@ async function salvarNotas() {
     );
   }
 
-  // Recuperação final: registra em recuperacoes + consolida oficial.
+  // Nota de divisão normal alterada: exclui a recuperação final
+  // registrada e avisa (salvar a própria recuperação final, abaixo, não).
   const divisaoSalvar = divisaoPorValor(avaliacaoAtiva.trimestre);
+  if (avaliacaoAtiva?.turma_disciplina_id && divisaoSalvar && !divisaoEhRecuperacao(divisaoSalvar)) {
+    const alteradosSalvar = rows
+      .map(r => ({
+        aluno_id: r.aluno_id,
+        nota_anterior: (window._mapNotas || {})[r.aluno_id]?.nota ?? null,
+        nota_nova: r.nota,
+      }))
+      .filter(a => a.nota_anterior !== null &&
+        (a.nota_nova === null || Math.abs(Number(a.nota_anterior) - Number(a.nota_nova)) > 0.005));
+    await _excluirRecuperacaoFinalAposAlteracao(
+      alteradosSalvar, avaliacaoAtiva.turma_disciplina_id, divisaoSalvar.id);
+  }
+
+  // Recuperação final: registra em recuperacoes + consolida oficial.
   if (avaliacaoAtiva.tipo === 'recuperacao' && divisaoEhRecuperacao(divisaoSalvar) && typeof registrarRecuperacaoFinal === 'function') {
     try {
       const mediaAnual = mediaMinimaAnualTurmaAtiva();

@@ -121,4 +121,50 @@ async function registrarRecuperacaoFinal(reg) {
     resultado: data.resultado,
   };
 }
+// Alterar a nota oficial de uma divisão NORMAL invalida a recuperação
+// final já registrada daquele aluno/disciplina: o registro anual é
+// excluído automaticamente no servidor (ação "excluir-por-alteracao-nota"
+// da mesma Edge Function, que valida sessão/papel/escola, apaga só o
+// registro tipo "anual" e desfaz a consolidação em notas_confirmadas da
+// divisão final). Quem chama avisa o usuário do sucesso ou do erro.
+// Só alteração de nota EXISTENTE exclui: primeiro lançamento (sem nota
+// anterior) e nota igual não chamam o servidor.
+async function excluirRecuperacaoFinalPorAlteracaoDeNota(reg) {
+  const anterior = reg.nota_anterior;
+  const nova = reg.nota_nova;
+  if (anterior === null || anterior === undefined || !Number.isFinite(Number(anterior))) {
+    return { excluidas: 0, motivo: 'sem nota anterior' };
+  }
+  if (nova !== null && nova !== undefined && Number.isFinite(Number(nova)) &&
+      Math.abs(Number(anterior) - Number(nova)) <= 0.0005) {
+    return { excluidas: 0, motivo: 'nota não mudou' };
+  }
+  if (!reg.aluno_id || !reg.turma_disciplina_id) {
+    throw new Error('Não foi possível excluir a recuperação final registrada: aluno/disciplina não identificados. Ela pode estar desatualizada.');
+  }
+  const token = await _tokenSessaoRecuperacao();
+  if (!token) {
+    throw new Error('Sessão do SIGEIA-AUTH não encontrada: a nota foi salva, mas a recuperação final registrada não foi excluída e pode estar desatualizada. Entre novamente pelo SIGEIA-AUTH.');
+  }
+  let res, data;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/registrar-recuperacao-final`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        acao: 'excluir-por-alteracao-nota',
+        aluno_id: reg.aluno_id,
+        turma_disciplina_id: reg.turma_disciplina_id,
+        divisao_id: reg.divisao_id || null,
+        nota_anterior: Number(anterior),
+        nota_nova: nova === null || nova === undefined ? null : Number(nova),
+      }),
+    });
+    data = await res.json().catch(() => ({}));
+  } catch (e) { throw _erroRecuperacaoLimpo(e); }
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.erro || 'Não foi possível excluir a recuperação final registrada. Ela pode estar desatualizada.');
+  }
+  return { excluidas: Number(data.excluidas ?? 0), notaAnualSemRecuperacao: data.nota_anual_sem_recuperacao ?? null };
+}
 if (typeof module !== 'undefined') module.exports = { calcularRecuperacao, calcularRecuperacaoFinal, validarInclusaoManual, elegivelRecuperacaoFinal };
