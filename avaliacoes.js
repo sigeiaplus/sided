@@ -909,7 +909,7 @@ async function carregarAvaliacoes() {
   
   // garantir que alunos estão carregados
   if (!alunosTurma.length) {
-    alunosTurma = await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || [];
+    alunosTurma = await marcarMatriculasEncerradas(await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || []);
   }
   const totalAlunos = alunosTurma.length;
 
@@ -1551,11 +1551,11 @@ async function abrirNotas(avalId) {
   // Garantir alunos carregados — sempre rebusca para nota final
   if (!alunosTurma.length || isConfirmar) {
     const fetchedAlunos = await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || [];
-    if (fetchedAlunos.length) alunosTurma = fetchedAlunos;
+    if (fetchedAlunos.length) alunosTurma = await marcarMatriculasEncerradas(fetchedAlunos);
   }
   // Se ainda vazio, tentar uma vez mais sem cache
   if (!alunosTurma.length) {
-    alunosTurma = await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || [];
+    alunosTurma = await marcarMatriculasEncerradas(await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || []);
   }
 
   // trocar telas
@@ -1668,7 +1668,7 @@ async function abrirNotasGrupo(grupoId) {
   avaliacaoAtiva = grupo;
   alunosRecuperacaoExtra = new Set();
   if (!alunosTurma.length) {
-    alunosTurma = await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || [];
+    alunosTurma = await marcarMatriculasEncerradas(await api(`alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`) || []);
   }
 
   document.getElementById('pagina-avaliacoes').style.display = 'none';

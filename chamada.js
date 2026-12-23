@@ -223,6 +223,7 @@ async function carregarChamadaDeAulaEspecifica(aulaId, aulasOrdenadas) {
   const secao = document.getElementById('chamada-secao');
   const btnWrap = document.getElementById('btn-salvar-chamada-wrap');
 
+  await marcarMatriculasEncerradas(alunosTurma);
   chamadaTemp = {};
   _chamadaIdxFoco = -1; // resetar foco ao trocar de aula
   secao.style.display = 'block';

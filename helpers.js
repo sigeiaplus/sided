@@ -26,8 +26,28 @@ function _paginaEstaVisivel(id) {
 // ano letivo. Não edita nada do aluno; em chamada/avaliações ele fica
 // oculto, e a tag cinza aparece só no relatório geral.
 function alunoMatriculaEncerrada(aluno) {
-  const sit = String(aluno?.situacao_final || aluno?.situacao_cadastral || '').toLowerCase();
-  return /(encerr|conclu|transfer|aprovado|reprovado|reclassifica)/.test(sit);
+  if (!aluno) return false;
+  if (aluno.matricula_encerrada) return true;
+  const sit = String(aluno.situacao_cadastral || '').toLowerCase();
+  return /(encerr|conclu|transfer)/.test(sit);
+}
+// O encerramento NÃO fica em alunos.situacao_final (lá só há Ativo/Ativa):
+// fica em encerramentos_ano_letivo, gravado pelo SIREDE. Sem ler essa
+// tabela a tag nunca aparecia e ninguém era ocultado.
+async function marcarMatriculasEncerradas(lista) {
+  const alunos = lista || [];
+  if (!alunos.length || alunos.every(a => a._encerradoVerificado)) return alunos;
+  let encerrados = new Set();
+  try {
+    const ids = alunos.map(a => a.id).filter(Boolean).join(',');
+    const rows = ids ? await api(`encerramentos_ano_letivo?aluno_id=in.(${ids})&select=aluno_id`) || [] : [];
+    encerrados = new Set(rows.map(r => String(r.aluno_id)));
+  } catch (e) { console.warn('[Encerrados] Não foi possível ler encerramentos:', e.message); }
+  alunos.forEach(a => {
+    a.matricula_encerrada = encerrados.has(String(a.id));
+    a._encerradoVerificado = true;
+  });
+  return alunos;
 }
 function alunosAtivos(lista) {
   return (lista || []).filter(a => !alunoMatriculaEncerrada(a));
@@ -50,14 +70,14 @@ async function carregarAlunos() {
     `alunos?turma_id=eq.${turmaAtiva.id}&select=*&order=nome_completo`,
     turmaAtiva.id, 'alunos', 120000
   );
-  return alunosTurma;
+  return await marcarMatriculasEncerradas(alunosTurma);
 }
 
 async function garantirAlunosTurma() {
   if (!turmaAtiva?.id) { alunosTurma = []; return alunosTurma; }
   const tid = String(turmaAtiva.id);
   if (alunosTurma.length && String(alunosTurma[0].turma_id) !== tid) alunosTurma = [];
-  if (alunosTurma.length) return alunosTurma;
+  if (alunosTurma.length) return await marcarMatriculasEncerradas(alunosTurma);
   return await carregarAlunos();
 }
 

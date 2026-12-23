@@ -96,7 +96,8 @@ async function _ctxCarregarAlunosSeTiver() {
     const res = await api(
       `alunos?turma_id=eq.${turmaAtiva.id}&order=nome_completo&select=*`
     ) || [];
-    alunosTurma = res;
+    alunosTurma = (typeof marcarMatriculasEncerradas === 'function')
+      ? await marcarMatriculasEncerradas(res) : res;
   } catch(e) {
     console.warn('[CTX] Não foi possível pré-carregar alunos:', e.message);
   }
