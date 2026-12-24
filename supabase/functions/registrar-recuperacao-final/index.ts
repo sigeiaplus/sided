@@ -360,108 +360,12 @@ Deno.serve(async (req) => {
   }
   const notaOriginal = normais.reduce((s, r) => s + (num(r.nota_final) ?? 0), 0);
   if (origem !== "manual" && !(notaOriginal < mediaAnual)) {
-    // Reclassificação também é elegível automática, sem justificativa
-    // manual: frequência do ano abaixo de 75% na disciplina (faltas
-    // acima de 25% das aulas dadas nas divisões normais), mesma conta
-    // do D RF na tela. Registro anual já existente também pode ser
-    // atualizado sem virar inclusão manual.
-    const { data: jaRegistrado, error: jaRegistradoErr } = await admin.from("recuperacoes")
-      .select("id")
-      .eq("aluno_id", alunoId).eq("turma_disciplina_id", td.id)
-      .eq("ano_letivo", anoLetivo).eq("tipo", "anual")
-      .neq("situacao", "cancelada").limit(1);
-    if (jaRegistradoErr) {
-      return json({ erro: "não foi possível conferir a recuperação final registrada" }, 500);
-    }
-    let elegivelReclassificacao = (jaRegistrado?.length ?? 0) > 0;
-    if (!elegivelReclassificacao) {
-      // Divisões normais do parâmetro da turma (flag, nunca nome).
-      type DivNormal = { id: string; dataInicio: string | null; dataFim: string | null };
-      let divisoesNormais: DivNormal[] = [];
-      if (parametroId) {
-        const { data: pds, error: pdsErr } = await admin.from("parametro_divisoes")
-          .select("divisao_id,data_inicio,data_fim,divisoes(id,recuperacao_final,data_inicio,data_fim)")
-          .eq("parametro_id", parametroId);
-        if (pdsErr) {
-          return json({ erro: "não foi possível conferir as divisões do ano para a frequência" }, 500);
-        }
-        divisoesNormais = (pds ?? [])
-          .filter((pd: any) => pd.divisoes && pd.divisoes.recuperacao_final !== true)
-          .map((pd: any) => ({
-            id: String(pd.divisao_id),
-            dataInicio: pd.data_inicio || pd.divisoes.data_inicio || null,
-            dataFim: pd.data_fim || pd.divisoes.data_fim || null,
-          }));
-      }
-      if (!divisoesNormais.length) {
-        const { data: divs, error: divsErr } = await admin.from("divisoes")
-          .select("id,recuperacao_final,data_inicio,data_fim")
-          .eq("escola_id", turma.escola_id);
-        if (divsErr) {
-          return json({ erro: "não foi possível conferir as divisões do ano para a frequência" }, 500);
-        }
-        divisoesNormais = (divs ?? [])
-          .filter((d: any) => d.recuperacao_final !== true)
-          .map((d: any) => ({
-            id: String(d.id),
-            dataInicio: d.data_inicio || null,
-            dataFim: d.data_fim || null,
-          }));
-      }
-      const idsNormais = new Set(divisoesNormais.map((d) => d.id));
-      // Aulas dadas da disciplina no ano: status lecionada, fora
-      // canceladas, nas divisões normais (divisao_id; legado sem
-      // divisao_id entra pela data na vigência da divisão normal).
-      const aulasDadas: string[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data: aulas, error: aulasErr } = await admin.from("aulas")
-          .select("id,data,status,divisao_id")
-          .eq("turma_disciplina_id", td.id)
-          .order("id", { ascending: true })
-          .range(from, from + 999);
-        if (aulasErr) {
-          return json({ erro: "não foi possível conferir as aulas dadas do ano" }, 500);
-        }
-        for (const aula of aulas ?? []) {
-          const status = String(aula.status ?? "").normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
-          if (status !== "LECIONADA") continue;
-          if (aula.divisao_id) {
-            if (!idsNormais.has(String(aula.divisao_id))) continue;
-          } else {
-            const data = String(aula.data ?? "").split("T")[0];
-            if (!data || !divisoesNormais.some((d) =>
-              d.dataInicio && d.dataFim && data >= d.dataInicio && data <= d.dataFim)) continue;
-          }
-          aulasDadas.push(String(aula.id));
-        }
-        if (!aulas || aulas.length < 1000) break;
-      }
-      let faltasAno = 0;
-      for (let i = 0; i < aulasDadas.length; i += 80) {
-        const lote = aulasDadas.slice(i, i + 80);
-        for (let from = 0; ; from += 1000) {
-          const { data: chamadas, error: chamadasErr } = await admin.from("chamadas")
-            .select("id,falta_abonada")
-            .eq("aluno_id", alunoId).eq("presente", false)
-            .in("aula_id", lote)
-            .order("id", { ascending: true })
-            .range(from, from + 999);
-          if (chamadasErr) {
-            return json({ erro: "não foi possível conferir as faltas do ano" }, 500);
-          }
-          faltasAno += (chamadas ?? []).filter((c: any) => c.falta_abonada !== true).length;
-          if (!chamadas || chamadas.length < 1000) break;
-        }
-      }
-      elegivelReclassificacao =
-        aulasDadas.length > 0 && faltasAno > aulasDadas.length * 0.25;
-    }
-    if (!elegivelReclassificacao) {
-      return json({
-        erro: "aluno não elegível automaticamente à recuperação final (nota anual não está abaixo da média anual configurada e frequência do ano não está abaixo de 75%). Use inclusão manual com justificativa.",
-      }, 400);
-    }
+    // Recuperação final é só para nota abaixo da média. Frequência
+    // abaixo de 75% é reclassificação, decidida no Encerramento do
+    // SIREDE com justificativa, sem nota e sem abonar falta.
+    return json({
+      erro: "aluno não elegível automaticamente à recuperação final (nota anual não está abaixo da média anual configurada). Frequência abaixo de 75% é reclassificação no Encerramento, sem nota. Use inclusão manual com justificativa somente para nota.",
+    }, 400);
   }
   const notaConsiderada = Math.max(notaOriginal, notaRecuperacao);
 
