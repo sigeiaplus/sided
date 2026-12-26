@@ -49,7 +49,7 @@ async function _ctxRestaurarTurmaAtiva() {
         turmas = await api(
           `turmas?professor_id=eq.${profData.id}&select=*,escolas(nome)&order=nome`
         ) || [];
-        todasTurmas = turmas;
+        todasTurmas = ordenarTurmasAlfabetico(turmas);
       } catch(e) {
         console.error('[CTX] Erro ao buscar turmas:', e.message);
         _ctxInicializando = false;

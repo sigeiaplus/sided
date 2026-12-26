@@ -141,7 +141,7 @@ function limparNomeDisciplina(nome) {
 async function carregarTurmas(profId) {
   const escolaAtivaId = sessionStorage.getItem('escola_ativa_id');
 
-  const tdResult = await api(`turma_disciplinas?professor_id=eq.${profId}&turmas.escola_id=eq.${escolaAtivaId}&select=id,disciplinas(id,nome,nivel),turmas!inner(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`);
+  const tdResult = await api(`turma_disciplinas?professor_id=eq.${profId}&turmas.escola_id=eq.${escolaAtivaId}&select=id,disciplinas(id,nome,nivel),turmas!inner(id,nome,nome_simples,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`);
 
   if (tdResult && tdResult.length) {
     todasTurmaDisciplinas = tdResult; // <-- Armazena todas as turma_disciplinas!
@@ -156,7 +156,7 @@ async function carregarTurmas(profId) {
       }
       turmaMap[t.id].turmaDisciplinas.push(td);
     });
-    todasTurmas = Object.values(turmaMap);
+    todasTurmas = ordenarTurmasAlfabetico(Object.values(turmaMap));
   } else {
     const pt = await api(`professor_turmas?professor_id=eq.${profId}&select=turma_id,disciplina,turmas!inner(escola_id)&turmas.escola_id=eq.${escolaAtivaId}`);
     if (!pt || !pt.length) {
@@ -173,7 +173,7 @@ async function carregarTurmas(profId) {
     // vigente ou histórico do ano em professor_turmas). Nunca a lista de
     // disciplinas da turma (turmas.disciplina), que traz todas.
     const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
-    todasTurmas = todasTurmas.map(t => ({ ...t, disciplina: limparNomeDisciplina(ptMap[t.id] || profData.disciplina || '') || null }));
+    todasTurmas = ordenarTurmasAlfabetico(todasTurmas.map(t => ({ ...t, disciplina: limparNomeDisciplina(ptMap[t.id] || profData.disciplina || '') || null })));
   }
 
   renderTurmas(todasTurmas);
@@ -223,11 +223,7 @@ async function abrirTurmaDisciplina(tdId) {
 function renderTurmas(lista) {
   const grid = document.getElementById('turmas-grid');
 
-  lista = [...lista].sort((a, b) => {
-    const nomeA = (a.nome || '').localeCompare(b.nome || '', 'pt-BR');
-    if (nomeA !== 0) return nomeA;
-    return 0;
-  });
+  lista = ordenarTurmasAlfabetico([...lista]);
 
   document.getElementById('turmas-header').textContent = `Minhas turmas (${lista.length})`;
   grid.innerHTML = lista.length

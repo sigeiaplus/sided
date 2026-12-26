@@ -36,12 +36,12 @@
     async carregarTurmas(ctx) {
       let tds = (g.todasTurmaDisciplinas || []).filter(td => td.turmas && String(td.disciplinas?.id) === String(ctx.disciplinaId));
       if (!tds.length) {
-        const rows = await API(`turma_disciplinas?professor_id=eq.${enc(ctx.professorId)}&disciplina_id=eq.${enc(ctx.disciplinaId)}&select=id,turmas(id,nome)`);
+        const rows = await API(`turma_disciplinas?professor_id=eq.${enc(ctx.professorId)}&disciplina_id=eq.${enc(ctx.disciplinaId)}&select=id,turmas(id,nome,nome_simples)`);
         tds = (rows || []).filter(td => td.turmas);
       }
       const mapa = new Map();
-      tds.forEach(td => mapa.set(String(td.turmas.id), { id: String(td.turmas.id), nome: td.turmas.nome }));
-      return [...mapa.values()].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR', { numeric: true }));
+      tds.forEach(td => mapa.set(String(td.turmas.id), { id: String(td.turmas.id), nome: td.turmas.nome, nome_simples: td.turmas.nome_simples }));
+      return ordenarTurmasAlfabetico([...mapa.values()]);
     },
     // Reaproveita habilidades_planejamento (a mesma tabela do card Habilidades BNCC). Não cria cadastro novo.
     // → [{id, codigo, descricao}] sem repetir código (prefere a da turma_disciplina ativa).

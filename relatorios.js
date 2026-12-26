@@ -391,7 +391,7 @@ function ordenarRelatorio(modo) {
   const tri = parseInt(document.getElementById('sel-rel-tri').value);
   const avalTri = isNaN(tri) ? [] : avaliacoesTurma.filter(a => a.trimestre === tri);
   let sorted = [...relatorioCache];
-  if (modo === 'alfa') sorted.sort((a,b) => a.aluno.nome_completo.localeCompare(b.aluno.nome_completo));
+  if (modo === 'alfa') sorted.sort((a,b) => compararTextoAlfabetico(a.aluno.nome_completo, b.aluno.nome_completo));
   else if (modo === 'nota') sorted.sort((a,b) => b.total - a.total);
   else if (modo === 'faltas') sorted.sort((a,b) => b.faltas - a.faltas);
   renderRelatorio(sorted, avalTri);
@@ -977,7 +977,7 @@ function _renderSeletorAlunos(lista) {
     grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text-muted);font-size:13px;">Nenhum aluno encontrado</div>`;
     return;
   }
-  grid.innerHTML = lista.map(a => {
+  grid.innerHTML = ordenarAlunosAlfabetico([...lista]).map(a => {
     const selecionado = _idAluno(a.id) === _idAluno(_seletorAlunoSelecionadoId);
     return `<div id="seletor-card-${a.id}" onclick="selecionarAlunoCard('${a.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid ${selecionado ? 'var(--purple)' : 'var(--border)'};background:${selecionado ? 'var(--purple-light)' : 'var(--white)'};cursor:pointer;transition:all 0.12s;position:relative;" onmouseover="if('${a.id}'!==_seletorAlunoSelecionadoId)this.style.background='#F8FAFF'" onmouseout="if('${a.id}'!==_seletorAlunoSelecionadoId)this.style.background='var(--white)'">
       <div style="width:36px;height:36px;border-radius:50%;background:${selecionado ? 'var(--purple)' : 'var(--purple-light)'};display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:${selecionado ? '#fff' : 'var(--purple)'};flex-shrink:0;">${a.nome_completo.charAt(0)}</div>
@@ -1329,7 +1329,7 @@ function iniciarMapaSala(aleatorio) {
   canvas.appendChild(mesa);
 
   // Alunos
-  let alunos = [...(alunosTurma || [])];
+  let alunos = ordenarAlunosAlfabetico([...(alunosTurma || [])]);
   if (aleatorio) alunos = alunos.sort(() => Math.random() - 0.5);
 
   const colW = 106, rowH = 84, startX = 20, startY = 80;

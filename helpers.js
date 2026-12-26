@@ -35,7 +35,7 @@ function alunoMatriculaEncerrada(aluno) {
 // fica em encerramentos_ano_letivo, gravado pelo SIREDE. Sem ler essa
 // tabela a tag nunca aparecia e ninguém era ocultado.
 async function marcarMatriculasEncerradas(lista) {
-  const alunos = lista || [];
+  const alunos = ordenarAlunosAlfabetico(lista || []);
   if (!alunos.length || alunos.every(a => a._encerradoVerificado)) return alunos;
   let encerrados = new Set();
   try {
@@ -50,7 +50,7 @@ async function marcarMatriculasEncerradas(lista) {
   return alunos;
 }
 function alunosAtivos(lista) {
-  return (lista || []).filter(a => !alunoMatriculaEncerrada(a));
+  return ordenarAlunosAlfabetico((lista || []).filter(a => !alunoMatriculaEncerrada(a)));
 }
 function tagMatriculaEncerrada(aluno) {
   if (!alunoMatriculaEncerrada(aluno)) return '';
@@ -93,7 +93,7 @@ async function garantirAlunoNoContexto(alunoId) {
   try {
     const res = await api(`alunos?id=eq.${id}&turma_id=eq.${turmaAtiva.id}&select=*&limit=1`) || [];
     if (res[0]) {
-      if (!alunosTurma.some(x => _idAluno(x.id) === id)) alunosTurma.push(res[0]);
+      if (!alunosTurma.some(x => _idAluno(x.id) === id)) { alunosTurma.push(res[0]); ordenarAlunosAlfabetico(alunosTurma); }
       return res[0];
     }
   } catch (e) { /* fallback falhou */ }

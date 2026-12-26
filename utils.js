@@ -62,3 +62,23 @@ async function detectarDivisaoAtual(dataRef) {
   }
   return detectarTrimestreAtual(dataRef);
 }
+
+// Ordem alfabética única: turmas e alunos sempre A-Z, ignorando
+// acentos/maiúsculas e com ordem natural nos números (801..805).
+function compararTextoAlfabetico(a, b) {
+  return String(a ?? '').trim().localeCompare(String(b ?? '').trim(), 'pt-BR', {
+    sensitivity: 'base', numeric: true,
+  });
+}
+function ordenarAlunosAlfabetico(lista) {
+  return (lista || []).sort((a, b) =>
+    compararTextoAlfabetico(a?.nome_completo ?? a?.nomeCompleto ?? a?.alunoNome ?? a?.nome, b?.nome_completo ?? b?.nomeCompleto ?? b?.alunoNome ?? b?.nome) ||
+    compararTextoAlfabetico(a?.codigo_simade ?? a?.id, b?.codigo_simade ?? b?.id));
+}
+function ordenarTurmasAlfabetico(lista) {
+  const chave = t => t?.nome_simples ?? t?.nomeSimples ?? t?.nome_curto ?? t?.nomeCurto ?? t?.nome ?? t?.turmaNome;
+  return (lista || []).sort((a, b) =>
+    compararTextoAlfabetico(chave(a), chave(b)) ||
+    compararTextoAlfabetico(a?.nome ?? a?.turmaNome, b?.nome ?? b?.turmaNome) ||
+    compararTextoAlfabetico(a?.codigo ?? a?.id, b?.codigo ?? b?.id));
+}
