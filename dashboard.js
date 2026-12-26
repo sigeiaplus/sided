@@ -133,6 +133,11 @@ async function selecionarEscolaAtiva(escolaId) {
 
 let todasTurmaDisciplinas = []; // <-- Nova variável: armazena todas as turma_disciplinas do professor!
 
+// Nome da disciplina sem aspas sobrando (ex.: '"Língua Portuguesa"' -> 'Língua Portuguesa')
+function limparNomeDisciplina(nome) {
+  return String(nome || '').replace(/^["'\u201c\u201d]+|["'\u201c\u201d]+$/g, '').trim();
+}
+
 async function carregarTurmas(profId) {
   const escolaAtivaId = sessionStorage.getItem('escola_ativa_id');
 
@@ -164,7 +169,11 @@ async function carregarTurmas(profId) {
     todasTurmas = await api(`turmas?id=in.(${ids})&select=*,escolas(nome,codigo_escola)&order=nome`) || [];
     const ptMap = {};
     pt.forEach(r => { ptMap[r.turma_id] = r.disciplina; });
-    todasTurmas = todasTurmas.map(t => ({ ...t, disciplina: t.disciplina || ptMap[t.id] || null }));
+    // Card mostra só a disciplina vinculada ao professor logado (vínculo
+    // vigente ou histórico do ano em professor_turmas). Nunca a lista de
+    // disciplinas da turma (turmas.disciplina), que traz todas.
+    const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
+    todasTurmas = todasTurmas.map(t => ({ ...t, disciplina: limparNomeDisciplina(ptMap[t.id] || profData.disciplina || '') || null }));
   }
 
   renderTurmas(todasTurmas);
@@ -232,7 +241,7 @@ function renderTurmas(lista) {
               <div class="turma-endereco">${t.escolas?.nome || ''}</div>
               <div class="turma-disciplina">
                 ${t.turmaDisciplinas.map(td => `
-                  <button class="btn-disc-turma" onclick="event.stopPropagation(); abrirTurmaDisciplina('${td.id}')">${td.disciplinas?.nome || '—'}</button>
+                  <button class="btn-disc-turma" onclick="event.stopPropagation(); abrirTurmaDisciplina('${td.id}')">${limparNomeDisciplina(td.disciplinas?.nome) || '—'}</button>
                 `).join('')}
               </div>
               <div class="turma-turno">${t.turno || '—'}</div>
@@ -240,7 +249,7 @@ function renderTurmas(lista) {
         } else {
           // Se só tem uma disciplina, abre diretamente a turma_disciplina
           const td = t.turmaDisciplinas ? t.turmaDisciplinas[0] : null;
-          const discLabel = td ? td.disciplinas?.nome : (t.disciplina || '—');
+          const discLabel = limparNomeDisciplina(td ? td.disciplinas?.nome : t.disciplina) || '—';
           const onclickHandler = td ? `abrirTurmaDisciplina('${td.id}')` : `abrirTurma('${t.id}')`;
           return `
             <div class="turma-card" style="animation-delay:${i * 0.04}s" onclick="${onclickHandler}">
