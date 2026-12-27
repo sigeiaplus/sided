@@ -23,7 +23,7 @@ async function iniciarAplicacao() {
     const grade = document.getElementById('turmas-grid');
     if (grade) {
       grade.innerHTML = `<div data-erro-inicializacao role="alert" style="padding:20px;text-align:center;color:var(--text-muted);">
-        <p style="margin-bottom:12px;">Não foi possível carregar seus dados. Verifique sua conexão e permissões.</p>
+        <p style="margin-bottom:12px;">Não foi possível carregar suas turmas: ${String(error?.message||error).replace(/</g,'&lt;')}</p>
         <button class="btn-new" type="button" onclick="iniciarAplicacao()">Tentar novamente</button>
       </div>`;
     } else if (typeof mostrarErro === 'function') {
