@@ -54,7 +54,9 @@ async function popularSeletorDivisoes(profData) {
   try {
     const tdList = (typeof todasTurmaDisciplinas !== 'undefined' && todasTurmaDisciplinas.length)
       ? todasTurmaDisciplinas
-      : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
+      : (typeof anoLetivoSelecionado !== 'undefined' && anoLetivoSelecionado)
+        ? []
+        : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
 
     // Divisões reais: carregadas pelo núcleo divisoes.js (parametro_divisoes +
     // divisoes), por contexto escola + periodo letivo. Nenhuma lista fixa de
@@ -152,7 +154,9 @@ async function carregarDadosFechamento(profData, tri) {
   // Usar todasTurmaDisciplinas já carregado no dashboard
   const tdList = (typeof todasTurmaDisciplinas !== 'undefined' && todasTurmaDisciplinas.length)
     ? todasTurmaDisciplinas
-    : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
+    : (typeof anoLetivoSelecionado !== 'undefined' && anoLetivoSelecionado)
+      ? []
+      : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
 
   if (!tdList.length) {
     document.getElementById('ft-loading').innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">Nenhuma turma associada.</div>';

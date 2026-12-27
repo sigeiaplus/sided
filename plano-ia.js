@@ -360,6 +360,7 @@ Instruções CRÍTICAS:
 
 // ── Salvar análise no Supabase (tabela plano_bncc) ───────────────────────────
 async function _salvarAnalise(analise, turmaId) {
+  if (typeof anoLetivoEncerradoSelecionado === 'function' && anoLetivoEncerradoSelecionado()) throw new Error(mensagemAnoLetivoEncerrado());
   // Deletar registros anteriores desta turma
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/plano_bncc?turma_id=eq.${turmaId}`, {

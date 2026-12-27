@@ -44,12 +44,10 @@ async function _ctxRestaurarTurmaAtiva() {
     }
 
     let turmas = todasTurmas;
-    if (!turmas.length) {
+    if (!turmas.length && typeof carregarTurmas === 'function') {
       try {
-        turmas = await api(
-          `turmas?professor_id=eq.${profData.id}&select=*,escolas(nome)&order=nome`
-        ) || [];
-        todasTurmas = ordenarTurmasAlfabetico(turmas);
+        await carregarTurmas(profData.id);
+        turmas = todasTurmas;
       } catch(e) {
         console.error('[CTX] Erro ao buscar turmas:', e.message);
         _ctxInicializando = false;

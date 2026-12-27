@@ -365,7 +365,7 @@ async function _carregarTurmasExtraCriacao() {
   wrap.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">Carregando turmas...</span>';
   try {
     const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
-    const tds = await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,turmas(nome),disciplinas(nome)`) || [];
+    const tds = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []);
     const tdAtualId = turmaDisciplinaAtiva?.id;
     const outras = tds.filter(td => String(td.id) !== String(tdAtualId));
     if (!outras.length) {
@@ -486,7 +486,7 @@ async function abrirModalVincularHabilidade(habilidadeId) {
 
   try {
     const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
-    const tds = await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,turmas(nome),disciplinas(nome)`) || [];
+    const tds = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []);
     const tdAtualId = turmaDisciplinaAtiva?.id;
     const outras = tds.filter(td => String(td.id) !== String(tdAtualId));
     if (!outras.length) {
@@ -563,7 +563,7 @@ async function _buscarHabilidadesIrmas(original) {
   if (!original?.codigo) return [];
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
   if (!profData.id) return [];
-  const tds = await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,turmas(nome),disciplinas(nome)`) || [];
+  const tds = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []);
   const tdAtualId = turmaDisciplinaAtiva?.id;
   const outras = tds.filter(td => String(td.id) !== String(tdAtualId));
   if (!outras.length) return [];
@@ -711,7 +711,7 @@ async function pgInicializar() {
 
   // Turma(s) de destino: todas as turma_disciplinas do professor
   try {
-    const tds = await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,turmas(nome),disciplinas(nome)`) || [];
+    const tds = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []);
     _pgTurmasProfessor = tds.map(td => ({
       tdId: td.id,
       turmaNome: td.turmas?.nome || '(turma)',

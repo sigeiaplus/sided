@@ -25,6 +25,11 @@ function _chaveEmVoo(path, opts) {
 const api = async (path, opts = {}) => {
   const { headers: extraHeaders, ...restOpts } = opts;
   const method = (restOpts.method || 'GET').toUpperCase();
+  // Ano letivo encerrado é somente consulta em todo o SIDEGE.
+  if (method !== 'GET' && typeof anoLetivoEncerradoSelecionado === 'function'
+      && anoLetivoEncerradoSelecionado()) {
+    throw new Error(mensagemAnoLetivoEncerrado());
+  }
   const dedupavel = method === 'GET';
   const chave = dedupavel ? _chaveEmVoo(path, restOpts) : null;
 

@@ -146,42 +146,86 @@ function limparNomeDisciplina(nome) {
 
 async function carregarTurmas(profId) {
   const escolaAtivaId = sessionStorage.getItem('escola_ativa_id');
+  const periodo = await carregarAnosLetivos(escolaAtivaId);
+  const encerrado = anoLetivoEhEncerrado(periodo);
+  const dia = hojeSaoPauloISO();
+  const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
 
-  const tdResult = await api(`turma_disciplinas?professor_id=eq.${profId}&turmas.escola_id=eq.${escolaAtivaId}&select=id,disciplinas(id,nome,nivel),turmas!inner(id,nome,nome_simples:sigla,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`);
+  const camposTurma = 'id,nome,nome_simples:sigla,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola)';
+  const [tdEscola, pt] = await Promise.all([
+    api(`turma_disciplinas?turmas.escola_id=eq.${escolaAtivaId}&select=id,turma_id,disciplina_id,professor_id,professor_vinculo_inicio,professor_vinculo_fim,disciplinas(id,nome,nivel),turmas!inner(${camposTurma})&limit=1000`) || [],
+    api(`professor_turmas?professor_id=eq.${profId}&select=turma_id,disciplina,turmas!inner(${camposTurma})&turmas.escola_id=eq.${escolaAtivaId}`) || [],
+  ]);
 
-  if (tdResult && tdResult.length) {
-    todasTurmaDisciplinas = tdResult; // <-- Armazena todas as turma_disciplinas!
-    
-    // Agrupa por turma para renderizar
-    const turmaMap = {};
-    tdResult.forEach(td => {
-      const t = td.turmas;
-      if (!t) return;
-      if (!turmaMap[t.id]) {
-        turmaMap[t.id] = { ...t, turmaDisciplinas: [] };
+  const tdAno = (tdEscola || []).filter(td => turmaDoAnoSelecionado(td.turmas, periodo));
+  const escolhidas = new Map(); // tdId -> td
+  const adicionar = td => { if (td?.id && td.turmas) escolhidas.set(String(td.id), td); };
+
+  // Espelho vigente/histórico em turma_disciplinas.
+  tdAno
+    .filter(td => String(td.professor_id || '') === String(profId))
+    .filter(td => encerrado || vinculoVigenteEm(
+      td.professor_vinculo_inicio, td.professor_vinculo_fim, dia))
+    .forEach(adicionar);
+
+  const tdPorTurmaDisciplina = new Map();
+  tdAno.forEach(td => {
+    const chave = `${td.turmas.id}::${normalizarDisciplinaAno(td.disciplinas?.nome)}`;
+    if (!tdPorTurmaDisciplina.has(chave)) tdPorTurmaDisciplina.set(chave, td);
+  });
+
+  // professor_turmas é legado sem datas. No ano ativo ele só entra
+  // quando não existe espelho em turma_disciplinas; se o espelho
+  // existe sem este professor, o vínculo terminou/foi removido e a
+  // turma não pode voltar pelo legado. No ano encerrado, entra como
+  // histórico e reaproveita o turma_disciplina real para consultar.
+  (pt || [])
+    .filter(r => turmaDoAnoSelecionado(r.turmas, periodo))
+    .forEach(r => {
+      const disciplina = limparNomeDisciplina(r.disciplina || profData.disciplina || '');
+      const chave = `${r.turmas.id}::${normalizarDisciplinaAno(disciplina)}`;
+      const td = tdPorTurmaDisciplina.get(chave);
+      if (td) {
+        if (encerrado || String(td.professor_id || '') === String(profId)) adicionar(td);
+      } else if (!encerrado) {
+        // Sem turma_disciplina: mantém o card legado abrindo pela turma.
+        escolhidas.set(`pt:${r.turmas.id}:${normalizarDisciplinaAno(disciplina)}`, {
+          id: null, turmas: r.turmas,
+          disciplinas: { nome: disciplina }, _legadoProfessorTurmas: true,
+        });
       }
-      turmaMap[t.id].turmaDisciplinas.push(td);
     });
-    todasTurmas = ordenarTurmasAlfabetico(Object.values(turmaMap));
-  } else {
-    const pt = await api(`professor_turmas?professor_id=eq.${profId}&select=turma_id,disciplina,turmas!inner(escola_id)&turmas.escola_id=eq.${escolaAtivaId}`);
-    if (!pt || !pt.length) {
-      document.getElementById('turmas-grid').innerHTML = '<div class="turma-empty">Nenhuma turma associada nesta escola.</div>';
-      todasTurmas = [];
-      renderTurmas(todasTurmas);
-      return;
-    }
-    const ids = pt.map(r => r.turma_id).join(',');
-    todasTurmas = await api(`turmas?id=in.(${ids})&select=*,escolas(nome,codigo_escola)&order=nome`) || [];
-    const ptMap = {};
-    pt.forEach(r => { ptMap[r.turma_id] = r.disciplina; });
-    // Card mostra só a disciplina vinculada ao professor logado (vínculo
-    // vigente ou histórico do ano em professor_turmas). Nunca a lista de
-    // disciplinas da turma (turmas.disciplina), que traz todas.
-    const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
-    todasTurmas = ordenarTurmasAlfabetico(todasTurmas.map(t => ({ ...t, disciplina: limparNomeDisciplina(ptMap[t.id] || profData.disciplina || '') || null })));
+
+  if (encerrado) {
+    // Histórico do ano encerrado: aulas e avaliações lançadas pelo
+    // professor provam as turmas dele mesmo quando o espelho do
+    // vínculo já foi retirado e professor_turmas está incompleto.
+    // A tabela de vínculos com justificativa é fechada e continua
+    // sendo lida só pelo servidor no SIREDE.
+    const [aulas, avaliacoes] = await Promise.all([
+      api(`aulas?professor_id=eq.${profId}&select=turma_id,turma_disciplina_id&limit=2000`).catch(() => []),
+      api(`avaliacoes?professor_id=eq.${profId}&select=turma_id,turma_disciplina_id&limit=2000`).catch(() => []),
+    ]);
+    const tdPorId = new Map(tdAno.map(td => [String(td.id), td]));
+    [...(aulas || []), ...(avaliacoes || [])].forEach(r => {
+      const direta = r.turma_disciplina_id ? tdPorId.get(String(r.turma_disciplina_id)) : null;
+      if (direta) { adicionar(direta); return; }
+      const chave = `${r.turma_id}::${normalizarDisciplinaAno(profData.disciplina)}`;
+      const td = tdPorTurmaDisciplina.get(chave);
+      if (td) adicionar(td);
+    });
   }
 
+  todasTurmaDisciplinas = [...escolhidas.values()].filter(td => td.id);
+  const turmaMap = {};
+  [...escolhidas.values()].forEach(td => {
+    const t = td.turmas;
+    if (!turmaMap[t.id]) turmaMap[t.id] = { ...t, turmaDisciplinas: [] };
+    if (td.id) turmaMap[t.id].turmaDisciplinas.push(td);
+    else turmaMap[t.id].disciplina = limparNomeDisciplina(td.disciplinas?.nome) || null;
+  });
+  todasTurmas = ordenarTurmasAlfabetico(Object.values(turmaMap));
+  aplicarAnoLetivoUI();
   renderTurmas(todasTurmas);
 }
 
@@ -231,14 +275,14 @@ function renderTurmas(lista) {
 
   lista = ordenarTurmasAlfabetico([...lista]);
 
-  document.getElementById('turmas-header').textContent = `Minhas turmas (${lista.length})`;
+  document.getElementById('turmas-header').textContent = `Minhas turmas (${lista.length})${anoLetivoSelecionado ? ` · Ano Letivo ${anoLetivoSelecionado.ano_administrativo}` : ''}`;
   grid.innerHTML = lista.length
     ? lista.map((t, i) => {
         // Se tem múltiplas disciplinas, mostra uma lista de botões
         if (t.turmaDisciplinas && t.turmaDisciplinas.length > 1) {
           return `
             <div class="turma-card" style="animation-delay:${i * 0.04}s">
-              <div class="turma-ano">${t.ano}</div>
+              <div class="turma-ano">${t.ano}${anoLetivoEhEncerrado(anoLetivoSelecionado) ? ' · Histórico · somente consulta' : ''}</div>
               <div class="turma-codigo">${t.codigo ? `${t.codigo} — ` : ''}${t.nome}</div>
               <div class="turma-endereco">${t.escolas?.nome || ''}</div>
               <div class="turma-disciplina">
@@ -255,7 +299,7 @@ function renderTurmas(lista) {
           const onclickHandler = td ? `abrirTurmaDisciplina('${td.id}')` : `abrirTurma('${t.id}')`;
           return `
             <div class="turma-card" style="animation-delay:${i * 0.04}s" onclick="${onclickHandler}">
-              <div class="turma-ano">${t.ano}</div>
+              <div class="turma-ano">${t.ano}${anoLetivoEhEncerrado(anoLetivoSelecionado) ? ' · Histórico · somente consulta' : ''}</div>
               <div class="turma-codigo">${t.codigo ? `${t.codigo} — ` : ''}${t.nome}</div>
               <div class="turma-endereco">${t.escolas?.nome || ''}</div>
               <div class="turma-disciplina">${discLabel}</div>
@@ -263,5 +307,5 @@ function renderTurmas(lista) {
             </div>`;
         }
       }).join('')
-    : '<div class="turma-empty">Nenhuma turma encontrada com esses filtros.</div>';
+    : `<div class="turma-empty">${anoLetivoSelecionado ? `Nenhuma turma sua no Ano Letivo ${anoLetivoSelecionado.ano_administrativo}${anoLetivoEhEncerrado(anoLetivoSelecionado) ? ' (histórico)' : ' com vínculo vigente'}. Troque o ano letivo acima para ver outro ano.` : 'Nenhuma turma encontrada com esses filtros.'}</div>`;
 }

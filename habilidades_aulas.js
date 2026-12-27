@@ -22,7 +22,7 @@
     const pid = profId();
     if (!pid) return;
     try {
-      _tds = await api(`turma_disciplinas?professor_id=eq.${pid}&select=id,turmas(id,nome,ano),disciplinas(id,nome)`) || [];
+      _tds = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []);
       const ids = _tds.map(t => t.id);
       _habs = ids.length
         ? await api(`habilidades_planejamento?turma_disciplina_id=in.(${ids.join(',')})&select=id,turma_disciplina_id,codigo,descricao,divisao_id,temas&order=codigo.asc&limit=1000`) || []

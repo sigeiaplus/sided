@@ -35,7 +35,7 @@
     // Turmas do professor no MESMO componente curricular (turma_disciplinas). → [{id, nome}]
     async carregarTurmas(ctx) {
       let tds = (g.todasTurmaDisciplinas || []).filter(td => td.turmas && String(td.disciplinas?.id) === String(ctx.disciplinaId));
-      if (!tds.length) {
+      if (!tds.length && !(typeof g.anoLetivoSelecionado !== 'undefined' && g.anoLetivoSelecionado)) {
         const rows = await API(`turma_disciplinas?professor_id=eq.${enc(ctx.professorId)}&disciplina_id=eq.${enc(ctx.disciplinaId)}&select=id,turmas(id,nome,nome_simples)`);
         tds = (rows || []).filter(td => td.turmas);
       }
@@ -46,8 +46,9 @@
     // Reaproveita habilidades_planejamento (a mesma tabela do card Habilidades BNCC). Não cria cadastro novo.
     // → [{id, codigo, descricao}] sem repetir código (prefere a da turma_disciplina ativa).
     async carregarHabilidades(ctx) {
-      const rows = await API(`turma_disciplinas?professor_id=eq.${enc(ctx.professorId)}&disciplina_id=eq.${enc(ctx.disciplinaId)}&select=id`);
-      const ids = (rows || []).map(r => r.id);
+      const rows = (g.todasTurmaDisciplinas || [])
+        .filter(td => String(td.disciplinas?.id) === String(ctx.disciplinaId));
+      const ids = rows.map(r => r.id);
       if (ctx.turmaDisciplinaId && !ids.some(i => String(i) === String(ctx.turmaDisciplinaId))) ids.push(ctx.turmaDisciplinaId);
       if (!ids.length) return [];
       const habs = await API(`habilidades_planejamento?turma_disciplina_id=in.(${ids.map(enc).join(',')})&select=id,turma_disciplina_id,codigo,descricao&order=codigo.asc&limit=2000`);

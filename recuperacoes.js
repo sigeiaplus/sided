@@ -87,6 +87,7 @@ async function _tokenSessaoRecuperacao() {
 }
 
 async function registrarRecuperacaoFinal(reg) {
+  if (typeof anoLetivoEncerradoSelecionado === 'function' && anoLetivoEncerradoSelecionado()) throw new Error(mensagemAnoLetivoEncerrado());
   validarInclusaoManual(reg);
   if (!_notaValida(reg.media_minima_anual)) throw new Error('Média mínima anual não configurada: recuperação final não registrada.');
   if (reg.origem !== 'manual' && !elegivelRecuperacaoFinal(reg.nota_original, reg.media_minima_anual)) {
@@ -130,6 +131,7 @@ async function registrarRecuperacaoFinal(reg) {
 // Só alteração de nota EXISTENTE exclui: primeiro lançamento (sem nota
 // anterior) e nota igual não chamam o servidor.
 async function excluirRecuperacaoFinalPorAlteracaoDeNota(reg) {
+  if (typeof anoLetivoEncerradoSelecionado === 'function' && anoLetivoEncerradoSelecionado()) throw new Error(mensagemAnoLetivoEncerrado());
   const anterior = reg.nota_anterior;
   const nova = reg.nota_nova;
   if (anterior === null || anterior === undefined || !Number.isFinite(Number(anterior))) {

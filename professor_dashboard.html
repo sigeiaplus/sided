@@ -949,6 +949,8 @@
       /* Fonte 16px evita zoom automático no celular; toque confortável */
       select { font-size: 16px; min-height: 44px; }
     }
+    body.ano-letivo-encerrado input:not(#search-turma),
+    body.ano-letivo-encerrado textarea { background:#F1F5F9 !important; color:#64748B !important; }
   </style>
   <meta name="mobile-web-app-capable" content="yes"/>
 </head>
@@ -1098,6 +1100,13 @@
     <div class="dashboard-screen" id="dashboard-screen">
       <div class="filtros-card">
         <div class="filtros-label">Filtrar turmas por</div>
+        <div class="filtros-row">
+          <label for="sel-ano-letivo" style="font-size:12px;font-weight:700;color:var(--text-muted);">Ano Letivo</label>
+          <select id="sel-ano-letivo" onchange="selecionarAnoLetivo(this.value)" style="padding:7px 12px;background:#F8F6FF;border:1.5px solid var(--border);border-radius:8px;font-family:'Sora',sans-serif;font-size:12px;color:var(--text);outline:none;cursor:pointer;min-width:190px;">
+            <option value="">Ano Letivo: —</option>
+          </select>
+        </div>
+        <div id="ano-letivo-aviso" role="status" style="display:none;margin:10px 0;padding:10px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:12px;font-weight:700;"></div>
         <div class="filtros-row">
           <div class="search-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -2571,6 +2580,7 @@
 </script>
 <script src="/api.js"></script>
 <script src="/state.js"></script>
+<script src="/ano-letivo.js"></script>
 <script src="/ui.js"></script>
 <script src="/salvar-dirty.js"></script>
 <script src="/context-guard.js"></script>

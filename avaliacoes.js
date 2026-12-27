@@ -448,7 +448,7 @@ async function _inicializarFiltroDiscAval() {
 
   try {
     const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
-    const td = await api(`turma_disciplinas?professor_id=eq.${profData.id}&turma_id=eq.${turmaAtiva.id}&select=disciplinas(id,nome)`);
+    const td = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []).filter(x => String(x.turmas?.id) === String(turmaAtiva.id));
     let discs = (td || []).map(r => r.disciplinas?.nome).filter(Boolean);
     if (!discs.length && profData.disciplina) discs = [profData.disciplina];
     if (!discs.length) { box.style.display = 'none'; return; }
@@ -1154,7 +1154,7 @@ async function abrirModalAvaliacao(data) {
     // Buscar disciplinas do professor para essa turma
     try {
       const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
-      const td = await api(`turma_disciplinas?professor_id=eq.${profData.id}&turma_id=eq.${turmaAtiva.id}&select=id,disciplinas(id,nome)`);
+      const td = (typeof todasTurmaDisciplinas !== 'undefined' ? todasTurmaDisciplinas : []).filter(x => String(x.turmas?.id) === String(turmaAtiva.id));
       // Mapa nome da disciplina -> id real de turma_disciplinas, usado em
       // salvarAvaliacao() para gravar o turma_disciplina_id correto
       // (não usar turmaDisciplinaAtiva?.id aqui, pois em turmas polivalentes

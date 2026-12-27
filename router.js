@@ -406,8 +406,9 @@ async function roteadorRestaurar() {
     try {
       const td = JSON.parse(tdSalvo);
       // Verifica se a turma_disciplina é válida e corresponde à turmaId
-      if (td && td.turmas && String(td.turmas.id) === String(turmaId)) {
-        await abrirTurmaViaDisciplina(td);
+      const tdDoAno = (todasTurmaDisciplinas || []).find(x => String(x.id) === String(td?.id));
+      if (tdDoAno && String(tdDoAno.turmas.id) === String(turmaId)) {
+        await abrirTurmaViaDisciplina(tdDoAno);
         if (pagina && pagina !== 'relatorio-geral') {
           await abrirPagina(pagina, { tri });
         }
