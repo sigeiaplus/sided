@@ -2,8 +2,14 @@
 
 async function init() {
   aplicarPreferenciaSidebarDesktop();
-  const prof = await api(`professores?id_login=eq.${encodeURIComponent(session.login)}&select=id,nome,disciplina,escola_id,id_login,escolas(*)&limit=1`);
-  if (!prof || !prof[0]) { sair(); return; }
+  const filtroProf = session.professor_id
+    ? `id=eq.${encodeURIComponent(session.professor_id)}`
+    : `id_login=eq.${encodeURIComponent(session.login)}`;
+  const prof = await api(`professores?${filtroProf}&select=id,nome,disciplina,escola_id,id_login,escolas(*)&limit=1`);
+  if (!prof || !prof[0]) {
+    document.body.innerHTML = `<main style="font-family:system-ui;padding:32px;text-align:center"><h1>SIDEGE</h1><p role="alert">Seu acesso de professor ainda não está ligado ao cadastro de professor da escola. Procure a secretaria para vincular em Servidores/Usuários.</p><p><a href="https://sigeiauth.vercel.app/acesso.html?sent=sided">Entrar novamente</a></p></main>`;
+    return;
+  }
   const p = prof[0];
 
   // Busca todas as escolas vinculadas ao professor (multi-escola).
