@@ -34,7 +34,7 @@
     pastaModelos: 'planos_modelos',                          // modelos .docx ficam em documentos/planos_modelos/<professor>/
     // Turmas do professor no MESMO componente curricular (turma_disciplinas). → [{id, nome}]
     async carregarTurmas(ctx) {
-      let tds = (g.todasTurmaDisciplinas || []).filter(td => td.turmas && String(td.disciplinas?.id) === String(ctx.disciplinaId));
+      let tds = (g.todasTurmaDisciplinas || []).filter(td => td.turmas && norm(td.disciplinas?.nome) === norm(ctx.disciplinaNome)); // mesmo NOME
       if (!tds.length && !(typeof g.anoLetivoSelecionado !== 'undefined' && g.anoLetivoSelecionado)) {
         const rows = await API(`turma_disciplinas?professor_id=eq.${enc(ctx.professorId)}&disciplina_id=eq.${enc(ctx.disciplinaId)}&select=id,turmas(id,nome,nome_simples)`);
         tds = (rows || []).filter(td => td.turmas);
@@ -47,7 +47,7 @@
     // → [{id, codigo, descricao}] sem repetir código (prefere a da turma_disciplina ativa).
     async carregarHabilidades(ctx) {
       const rows = (g.todasTurmaDisciplinas || [])
-        .filter(td => String(td.disciplinas?.id) === String(ctx.disciplinaId));
+        .filter(td => norm(td.disciplinas?.nome) === norm(ctx.disciplinaNome));
       const ids = rows.map(r => r.id);
       if (ctx.turmaDisciplinaId && !ids.some(i => String(i) === String(ctx.turmaDisciplinaId))) ids.push(ctx.turmaDisciplinaId);
       if (!ids.length) return [];

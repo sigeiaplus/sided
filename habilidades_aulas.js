@@ -53,10 +53,10 @@
     if (!selC || !selA) return;
     const comps = new Map(), anos = new Set();
     _tds.forEach(t => {
-      if (t.disciplinas) comps.set(String(t.disciplinas.id), t.disciplinas.nome);
+      if (t.disciplinas) comps.set(norm(t.disciplinas.nome), t.disciplinas.nome); // filtro pelo NOME da disciplina
       if (t.turmas?.ano != null) anos.add(String(t.turmas.ano));
     });
-    const compAtual = String(turmaDisciplinaAtiva?.disciplinas?.id ?? turmaDisciplinaAtiva?.disciplina_id ?? '');
+    const compAtual = norm(turmaDisciplinaAtiva?.disciplinas?.nome || '');
     const anoAtual = String(turmaAtiva?.ano ?? '');
     selC.innerHTML = '<option value="">Todos os componentes</option>' +
       [...comps].sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
@@ -70,7 +70,7 @@
     const comp = document.getElementById('hab-bncc-componente')?.value || '';
     const ano = document.getElementById('hab-bncc-ano')?.value || '';
     const tdsOk = new Set(_tds.filter(t =>
-      (!comp || String(t.disciplinas?.id) === comp) && (!ano || String(t.turmas?.ano) === ano)
+      (!comp || norm(t.disciplinas?.nome) === comp) && (!ano || String(t.turmas?.ano) === ano)
     ).map(t => String(t.id)));
     const t = norm(termo);
     const vistos = new Map(); // dedupe por código (prefere a da td ativa)
