@@ -1,10 +1,10 @@
 // SIDED Service Worker — v1.0
-const CACHE_NAME = 'sided-v1';
+const CACHE_NAME = 'sided-v2';
 
 const PRECACHE = [
   './professor_dashboard.html',
   './manifest.json',
-  './sided_logo.png',
+  './sided_logo.png?v=azul-verde-20261229',
 ];
 
 self.addEventListener('install', event => {
