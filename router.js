@@ -340,7 +340,7 @@ async function _executarAbrirPagina(pagina, opts = {}) {
         const triPadrao = divisaoPadraoValor();
         const sel = document.getElementById('sel-aval-tri');
         if (sel && triPadrao != null) sel.value = String(triPadrao);
-        atualizarCabecalho({ info: 'Avaliações', titulo: nome, detalhe: 'Voltar à turma', voltarFn: 'voltarTurma', cor: '#FF8C38' });
+        atualizarCabecalho({ info: 'Avaliações', titulo: nome, detalhe: 'Voltar à turma', voltarFn: 'voltarTurma', cor: '#12A437' });
         atualizarHeaderMobile('Avaliações', nome, true, true);
         if (typeof _inicializarFiltroDiscAval === 'function') await _inicializarFiltroDiscAval();
         await carregarAvaliacoes();

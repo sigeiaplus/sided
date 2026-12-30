@@ -1562,7 +1562,7 @@ async function abrirNotas(avalId) {
   document.getElementById('pagina-avaliacoes').style.display = 'none';
   document.getElementById('notas-screen').style.display = 'block';
 
-  atualizarCabecalho({ info: isConfirmar ? 'Avaliações — Nota Final' : 'Avaliações — Lançar Notas', titulo: _nomeExibicaoAval(avaliacaoAtiva), detalhe: 'Voltar às avaliações', voltarFn: 'voltarAvaliacoes', cor: '#FF8C38' });
+  atualizarCabecalho({ info: isConfirmar ? 'Avaliações — Nota Final' : 'Avaliações — Lançar Notas', titulo: _nomeExibicaoAval(avaliacaoAtiva), detalhe: 'Voltar às avaliações', voltarFn: 'voltarAvaliacoes', cor: '#12A437' });
 
   const rotuloDivisao = divisaoRotuloValor(avaliacaoAtiva.trimestre, { fallback: 'Divisão não cadastrada' });
   const totalTri = avaliacoesTurma
@@ -1677,7 +1677,7 @@ async function abrirNotasGrupo(grupoId) {
   if (notaPadraoWrap) notaPadraoWrap.style.display = 'none';
 
   const rotuloDivGrupo = divisaoRotuloValor(grupo.trimestre, { fallback: 'Divisão não cadastrada' });
-  atualizarCabecalho({ info: 'Avaliações — Grupo', titulo: grupo.nome, detalhe: 'Voltar às avaliações', voltarFn: 'voltarAvaliacoes', cor: '#FF8C38' });
+  atualizarCabecalho({ info: 'Avaliações — Grupo', titulo: grupo.nome, detalhe: 'Voltar às avaliações', voltarFn: 'voltarAvaliacoes', cor: '#12A437' });
   atualizarHeaderMobile(grupo.nome, `${_labelTipo(tipoGrupo)} · ${rotuloDivGrupo}`, true, true);
 
   document.getElementById('notas-title').textContent = `${grupo.nome} (Grupo)`;
@@ -2077,17 +2077,17 @@ async function renderModalNotasAluno() {
       const valNota = (n.nota !== undefined && n.nota !== null) ? n.nota : '';
       const isAtiva = String(aval.id) === String(avaliacaoAtiva.id);
       return `
-      <div style="padding:12px 14px;border-radius:10px;border:1.5px solid ${isAtiva ? '#FF8C38' : 'var(--border)'};background:${isAtiva ? '#FFF7ED' : '#fff'};margin-bottom:8px;">
+      <div style="padding:12px 14px;border-radius:10px;border:1.5px solid ${isAtiva ? '#12A437' : 'var(--border)'};background:${isAtiva ? '#E9F9EE' : '#fff'};margin-bottom:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:13px;font-weight:700;color:${isAtiva ? '#FF8C38' : 'var(--text)'};">${_nomeExibicaoAval(aval)}${isAtiva ? ' <span style="font-size:10px;background:#FF8C38;color:#fff;padding:2px 6px;border-radius:10px;vertical-align:middle;">atual</span>' : ''}</div>
+            <div style="font-size:13px;font-weight:700;color:${isAtiva ? '#12A437' : 'var(--text)'};">${_nomeExibicaoAval(aval)}${isAtiva ? ' <span style="font-size:10px;background:#12A437;color:#fff;padding:2px 6px;border-radius:10px;vertical-align:middle;">atual</span>' : ''}</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${aval.pontos} pts · ${aval.tipo === 'normal' ? 'Normal' : divisaoNomeRecuperacao(divisaoPorValor(aval.trimestre))}</div>
           </div>
           <input id="mna-nota-${aval.id}" type="number" max="${aval.pontos}" step="0.5"
             value="${valNota}" placeholder="–"
-            style="width:80px;padding:8px 10px;border:1.5px solid ${isAtiva ? '#FF8C38' : 'var(--border)'};border-radius:8px;font-family:'Sora',sans-serif;font-size:15px;font-weight:700;color:${isAtiva ? '#FF8C38' : 'var(--text)'};text-align:center;outline:none;"
-            onfocus="this.style.borderColor='#FF8C38'"
-            onblur="this.style.borderColor='${isAtiva ? '#FF8C38' : 'var(--border)'}'">
+            style="width:80px;padding:8px 10px;border:1.5px solid ${isAtiva ? '#12A437' : 'var(--border)'};border-radius:8px;font-family:'Sora',sans-serif;font-size:15px;font-weight:700;color:${isAtiva ? '#12A437' : 'var(--text)'};text-align:center;outline:none;"
+            onfocus="this.style.borderColor='#12A437'"
+            onblur="this.style.borderColor='${isAtiva ? '#12A437' : 'var(--border)'}'">
         </div>
       </div>`;
     }).join('');
@@ -2480,7 +2480,7 @@ function atualizarTotal(alunoId) {
 function aplicarNotaPadrao() {
   const notaPadrao = parseFloat(document.getElementById('nota-padrao').value);
   if (!notaPadrao && notaPadrao !== 0) {
-    alert('Digite uma nota válida');
+    mostrarAtencao('Digite uma nota válida.');
     return;
   }
 
@@ -2595,7 +2595,7 @@ function voltarAvaliacoes() {
   document.getElementById('pagina-avaliacoes').style.display = 'block';
   const notaPadraoWrap = document.getElementById('nota-padrao-wrap');
   if (notaPadraoWrap) notaPadraoWrap.style.display = 'flex';
-  atualizarCabecalho({ info: 'Avaliações', titulo: turmaAtiva?.nome || '', detalhe: 'Voltar à turma', voltarFn: 'voltarTurma', cor: '#FF8C38' });
+  atualizarCabecalho({ info: 'Avaliações', titulo: turmaAtiva?.nome || '', detalhe: 'Voltar à turma', voltarFn: 'voltarTurma', cor: '#12A437' });
   atualizarHeaderMobile('Avaliações', turmaAtiva?.nome || '', true, true);
   // Só busca do banco se cache inválido; senão renderiza o que já está em memória
   const hit = cacheLer(turmaAtiva.id, 'avaliacoes', 30000);

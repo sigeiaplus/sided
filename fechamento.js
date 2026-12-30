@@ -7,7 +7,7 @@ let ftDivisaoEscolhida = null;
 async function abrirFecharTrimestre() {
   try {
     const el = document.getElementById('modal-fechar-tri');
-    if (!el) { alert('Elemento modal-fechar-tri não encontrado!'); return; }
+    if (!el) { console.error('Elemento modal-fechar-tri não encontrado!'); mostrarErro('Não foi possível abrir o fechamento. Recarregue a página.'); return; }
 
     if (el.parentElement !== document.body) {
       document.body.appendChild(el);

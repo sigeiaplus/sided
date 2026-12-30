@@ -175,7 +175,7 @@ function _aulaPassaFiltros(a) {
 function _aulaCardHtml(a, opts = {}) {
   const detalhado = !!opts.detalhado;
   const tri = trimestreDeAula(a.data);
-  const triBadge = tri ? `<span style="font-size:10px;font-weight:700;color:var(--orange);background:#FFF0E6;padding:2px 7px;border-radius:20px;">${divisaoRotuloCurto(tri)}</span>` : '';
+  const triBadge = tri ? `<span style="font-size:10px;font-weight:700;color:var(--orange);background:#E9F9EE;padding:2px 7px;border-radius:20px;">${divisaoRotuloCurto(tri)}</span>` : '';
   const temChamada = chamadaCacheGet(a.id);
   const temChamadaEfetivo = temChamada === true;
   const chamadaTag = a.status === 'futura'
@@ -192,7 +192,7 @@ function _aulaCardHtml(a, opts = {}) {
   }
 
   const badgeCfg = {
-    pendente:  { bg:'#FF8C38', label:'Chamada pendente' },
+    pendente:  { bg:'#F59E0B', label:'Chamada pendente' },
     lecionada: { bg:'#22C55E', label:'Frequência registrada' },
     futura:    { bg:'#3B82F6', label:'Aula futura' },
   };
@@ -413,7 +413,7 @@ async function duplicarAulasSelecionadas() {
   window.aulasParaCopiar = aulasIds;
   await garantirTodasTurmas();
   if (!todasTurmas || todasTurmas.length === 0) {
-    alert('Erro: Não foi possível carregar as turmas. Tente recarregar a página.');
+    mostrarErro('Não foi possível carregar as turmas. Tente recarregar a página.');
     return;
   }
   const lista = document.getElementById('copiar-turmas-lista');
@@ -610,7 +610,7 @@ window.excluirAula = async function(id) {
     await api(`aulas?id=eq.${id}`, { method: 'DELETE' });
   } catch (e) {
     console.error('[AULAS] Erro ao excluir aula:', e);
-    alert('Não foi possível excluir a aula. Tente novamente.');
+    mostrarErro('Não foi possível excluir a aula. Tente novamente.');
     return;
   }
   window.aulasTurma = aulasTurma = aulasTurma.filter(a => String(a.id) !== String(id));

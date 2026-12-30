@@ -15,10 +15,9 @@
 <link rel="icon" type="image/png" href="/favicon-48.png?v=azul-verde-20261229" sizes="48x48">
 <link rel="icon" type="image/png" href="/favicon.png?v=azul-verde-20261229" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=azul-verde-20261229" sizes="180x180">
-</head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-  <meta name="theme-color" content="#4A2C6E"/>
+  <meta name="theme-color" content="#0C326F"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
   <meta name="apple-mobile-web-app-title" content="SIDEGE"/>
@@ -50,13 +49,13 @@
       --purple: #2563EB;
       --purple-light: #E8F0FF;
       --purple-dark: #3B4FE4;
-      --orange: #FF8C38;
+      --orange: #12A437; /* nome mantido por compatibilidade; cor de modulo agora e o verde oficial */
       --bg: #F5F8FF;
       --white: #ffffff;
       --text: #1B2550;
       --text-muted: #6E7BA8;
       --border: #DBE4FF;
-      --success: #22C55E;
+      --success: #12A437;
       --warning: #F59E0B;
       --danger: #EF4444;
       --sidebar-w: 220px;
@@ -114,7 +113,7 @@
 
     .btn-planos {
       width: 100%; padding: 14px 10px;
-      background: #FF8C38;
+      background: #12A437;
       border: none;
       border-radius: 14px; color: #fff;
       font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 700;
@@ -266,7 +265,7 @@
     }
     .chip:hover { border-color: var(--purple); color: var(--purple); }
     .chip.active { background: var(--purple); border-color: var(--purple); color: #fff; }
-    .chip.orange { border-color: #FFD0AA; color: var(--orange); }
+    .chip.orange { border-color: #A7E8B8; color: var(--orange); }
     .chip.orange.active { background: var(--orange); border-color: var(--orange); color: #fff; }
 
     .search-chip {
@@ -648,7 +647,7 @@
     }
     .icone-acao:hover .icone-circulo { transform: scale(1.07); }
     .icone-circulo.purple { background: var(--purple-light); color: var(--purple); }
-    .icone-circulo.orange { background: #FFF0E6; color: var(--orange); }
+    .icone-circulo.orange { background: #E9F9EE; color: var(--orange); }
     .icone-circulo.teal { background: #E0F7F4; color: #0F766E; }
     .icone-circulo.lime { background: #ECFCCB; color: #65A30D; }
     .icone-circulo.blood { background: #FEE2E2; color: #B91C1C; }
@@ -2030,8 +2029,8 @@
             <span class="stb-icon" style="background:#F0FDF4;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
             Aulas
           </button>
-          <button onclick="abrirPagina('avaliacoes')" class="stb" data-c="#FF8C38">
-            <span class="stb-icon" style="background:#FFF7ED;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF8C38" stroke-width="2.2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+          <button onclick="abrirPagina('avaliacoes')" class="stb" data-c="#12A437">
+            <span class="stb-icon" style="background:#E9F9EE;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#12A437" stroke-width="2.2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
             Avaliações
           </button>
           <button onclick="abrirPagina('planejamento')" class="stb" data-c="#BE185D">
@@ -2299,7 +2298,7 @@
 <!-- MODAL LANÇAMENTO DE NOTAS POR ALUNO -->
 <div class="modal-overlay" id="modal-notas-aluno" onclick="fecharModalOutside(event,'modal-notas-aluno')" style="z-index:9200;">
   <div class="modal" style="max-width:560px;max-height:90vh;overflow:hidden;display:flex;flex-direction:column;">
-    <div class="modal-header" style="background:linear-gradient(135deg,#FF8C38,#f97316);border-radius:16px 16px 0 0;padding:16px 22px;flex-shrink:0;">
+    <div class="modal-header" style="background:linear-gradient(135deg,#0C326F,#12A437);border-radius:16px 16px 0 0;padding:16px 22px;flex-shrink:0;">
       <div style="display:flex;align-items:center;gap:10px;width:100%;">
         <button onclick="navNotasAluno(-1)" style="width:32px;height:32px;border-radius:8px;border:1.5px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.1);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;" title="Aluno anterior">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -2318,13 +2317,13 @@
     </div>
     <!-- Dropdown aluno -->
     <div style="padding:12px 20px 0;background:#fff;flex-shrink:0;">
-      <select id="mna-select-aluno" onchange="irParaAlunoModal(this.value)" style="width:100%;padding:9px 12px;background:#FFF7ED;border:1.5px solid #FED7AA;border-radius:8px;font-family:'Sora',sans-serif;font-size:13px;color:var(--text);outline:none;"></select>
+      <select id="mna-select-aluno" onchange="irParaAlunoModal(this.value)" style="width:100%;padding:9px 12px;background:#E9F9EE;border:1.5px solid #A7E8B8;border-radius:8px;font-family:'Sora',sans-serif;font-size:13px;color:var(--text);outline:none;"></select>
     </div>
     <!-- Lista de avaliações -->
     <div id="mna-lista" class="modal-body" style="overflow-y:auto;flex:1;padding:16px 20px;"></div>
     <div class="modal-footer" style="padding:14px 20px;flex-shrink:0;">
       <button class="btn-cancel" onclick="fecharModal('modal-notas-aluno')">Fechar</button>
-      <button onclick="salvarNotasAluno(true)" id="mna-btn-salvar" disabled style="padding:10px 22px;border-radius:9px;border:none;background:#FF8C38;color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">
+      <button onclick="salvarNotasAluno(true)" id="mna-btn-salvar" disabled style="padding:10px 22px;border-radius:9px;border:none;background:#12A437;color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
         Salvar e avançar
       </button>
@@ -2581,6 +2580,7 @@
 <script src="/state.js"></script>
 <script src="/ano-letivo.js"></script>
 <script src="/ui.js"></script>
+<script src="/padronizacao.js"></script>
 <script src="/salvar-dirty.js"></script>
 <script src="/context-guard.js"></script>
 <script src="/router.js"></script>
@@ -3081,12 +3081,12 @@ async function _buscarTurmaDisciplinaId(turmaId) {
 
 window.duplicarAula = async function(aulaId) {
   try {
-    if (typeof api !== 'function') { alert('Erro: Sistema ainda carregando. Aguarde e tente novamente.'); return; }
+    if (typeof api !== 'function') { mostrarAtencao('Sistema ainda carregando. Aguarde e tente novamente.'); return; }
     const aula = await api(`aulas?id=eq.${aulaId}&select=*`);
     if (!aula || !aula.length) throw new Error('Aula original não encontrada');
     const aulaOriginal = aula[0];
     await garantirTodasTurmas();
-    if (!todasTurmas || todasTurmas.length === 0) { alert('Erro: Não foi possível carregar as turmas. Verifique sua conexão e tente recarregar a página.'); return; }
+    if (!todasTurmas || todasTurmas.length === 0) { mostrarErro('Não foi possível carregar as turmas. Verifique sua conexão e tente recarregar a página.'); return; }
     window.aulaParaCopiar = aulaOriginal;
     window.aulasParaCopiar = null;
     const lista = document.getElementById('copiar-turmas-lista');
@@ -3114,7 +3114,7 @@ window.duplicarAula = async function(aulaId) {
       modalEl.classList.add('open');
     }
   } catch(error) {
-    alert('Erro ao preparar duplicação: ' + error.message);
+    mostrarErro('Erro ao preparar duplicação: ' + error.message);
   }
 };
 
@@ -3221,12 +3221,12 @@ window.avaliacaoParaCopiar = window.avaliacaoParaCopiar || null;
 
 window.duplicarAvaliacao = async function(avalId) {
   try {
-    if (typeof api !== 'function') { alert('Erro: Sistema ainda carregando. Aguarde e tente novamente.'); return; }
+    if (typeof api !== 'function') { mostrarAtencao('Sistema ainda carregando. Aguarde e tente novamente.'); return; }
     const aval = await api(`avaliacoes?id=eq.${avalId}&select=*`);
     if (!aval || !aval.length) throw new Error('Avaliação original não encontrada');
     const avalOriginal = aval[0];
     await garantirTodasTurmas();
-    if (!todasTurmas || todasTurmas.length === 0) { alert('Erro: Não foi possível carregar as turmas. Verifique sua conexão e tente recarregar a página.'); return; }
+    if (!todasTurmas || todasTurmas.length === 0) { mostrarErro('Não foi possível carregar as turmas. Verifique sua conexão e tente recarregar a página.'); return; }
     window.avaliacaoParaCopiar = avalOriginal;
     const lista = document.getElementById('copiar-avaliacao-turmas-lista');
     const turmasOutras = todasTurmas.filter(t => String(t.id) !== String(avalOriginal.turma_id));
@@ -3247,7 +3247,7 @@ window.duplicarAvaliacao = async function(avalId) {
       modalEl.classList.add('open');
     }
   } catch(error) {
-    alert('Erro ao preparar clonagem: ' + error.message);
+    mostrarErro('Erro ao preparar clonagem: ' + error.message);
   }
 };
 

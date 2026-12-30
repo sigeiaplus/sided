@@ -1,19 +1,24 @@
 // UI helpers moved to ui.js
 
 // ── TOAST GLOBAL (sucesso / erro) ────────────────────────────────────────────
-// tipo: 'sucesso' (padrão, verde) | 'erro' (vermelho)
+// tipo: 'atencao' | 'processando' | 'sucesso' (padrão, verde #12A437) | 'erro' (vermelho)
+// Padrão SIREDE: Atenção -> Processando -> Sucesso/Erro.
 function mostrarToast(msg, tipo = 'sucesso') {
   let t = document.getElementById('toast-global');
   if (!t) {
     t = document.createElement('div');
     t.id = 'toast-global';
-    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:#1E1248;color:#fff;padding:13px 24px;border-radius:12px;font-family:Sora,sans-serif;font-size:14px;font-weight:600;z-index:9999;opacity:0;pointer-events:none;transition:all 0.3s ease;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,0.2);display:flex;align-items:center;gap:10px;';
+    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:#1E1248;color:#fff;padding:13px 24px;border-radius:12px;font-family:Sora,sans-serif;font-size:14px;font-weight:600;z-index:9999;opacity:0;pointer-events:none;transition:all 0.3s ease;white-space:normal;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,0.2);display:flex;align-items:center;gap:10px;';
     document.body.appendChild(t);
   }
   const isErro = tipo === 'erro';
-  const icone = isErro
-    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
-    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const cores = { atencao: '#F59E0B', processando: '#7FB2F0', sucesso: '#12A437', erro: '#EF4444' };
+  const cor = cores[tipo] || cores.sucesso;
+  const icone = tipo === 'processando'
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linecap="round" style="animation:global-spin 0.9s linear infinite;flex-shrink:0"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>`
+    : isErro || tipo === 'atencao'
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polyline points="20 6 9 17 4 12"/></svg>`;
   t.innerHTML = `${icone}${msg}`;
   t.style.opacity = '1';
   t.style.transform = 'translateX(-50%) translateY(0)';
@@ -21,11 +26,13 @@ function mostrarToast(msg, tipo = 'sucesso') {
   t._hide = setTimeout(() => {
     t.style.opacity = '0';
     t.style.transform = 'translateX(-50%) translateY(20px)';
-  }, isErro ? 3500 : 2500);
+  }, isErro ? 3500 : tipo === 'processando' ? 8000 : 2500);
 }
 
 // Atalho semântico para erro — usar no lugar de mostrarToast('...', 'erro')
 function mostrarErro(msg) { mostrarToast(msg, 'erro'); }
+function mostrarAtencao(msg) { mostrarToast(msg, 'atencao'); }
+function mostrarProcessando(msg) { mostrarToast(msg, 'processando'); }
 
 // Tira o foco de qualquer input/textarea/select ativo, forçando o teclado
 // virtual do celular a fechar de verdade. Sem isso, em iOS Safari e em vários
@@ -216,6 +223,8 @@ function skeletonHtml(linhas = 3) {
 if (typeof window !== 'undefined') {
   window.mostrarToast = mostrarToast;
   window.mostrarErro = mostrarErro;
+  window.mostrarAtencao = mostrarAtencao;
+  window.mostrarProcessando = mostrarProcessando;
   window.showLoading = showLoading;
   window.hideLoading = hideLoading;
   window.forcarFecharLoading = forcarFecharLoading;
