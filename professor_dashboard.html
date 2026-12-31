@@ -1,14 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-ZVSKPD01N1"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-ZVSKPD01N1');
-</script>
 
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.ico?v=azul-verde-20261229" sizes="48x48">
@@ -22,7 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
   <meta name="apple-mobile-web-app-title" content="SIDEGE"/>
   <title>SIDEGE</title>
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/fontes.css"/>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -2597,7 +2589,7 @@
 <script src="/historico.js"></script>
 <script src="/avaliacoes.js"></script>
 <script src="/relatorios.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 <script src="/auth.js"></script>
 <script src="/helpers.js"></script>
 <script src="/sidebar.js"></script>
@@ -2886,7 +2878,7 @@
       <!-- Foto de perfil -->
       <div style="position:relative;width:90px;margin:0 auto 14px;">
         <div id="perfil-foto-wrap" style="width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,0.15);border:3px solid rgba(255,255,255,0.35);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;" onclick="document.getElementById('perfil-foto-input').click()" title="Trocar foto">
-          <img id="perfil-foto-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover;"/>
+          <img id="perfil-foto-img" src="" alt="Foto de perfil do professor" style="display:none;width:100%;height:100%;object-fit:cover;"/>
           <svg id="perfil-foto-svg" viewBox="0 0 36 36" fill="none" width="44" height="44">
             <circle cx="18" cy="13" r="7" fill="rgba(255,255,255,0.9)"/>
             <path d="M5 34c0-7.18 5.82-13 13-13s13 5.82 13 13" stroke="rgba(255,255,255,0.9)" stroke-width="2.5" stroke-linecap="round"/>
@@ -2982,11 +2974,7 @@
   </div>
 </div>
 <link rel="stylesheet" href="/chamada.css">
-<script src="/server/google-ai-client.js"></script>
 <script src="/calendario_plano.js"></script>
-<script src="/plano-ia.js"></script>
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v833ccba57c9e4d2798f2e76cebdd09a11778172276447" integrity="sha512-57MDmcccJXYtNnH+ZiBwzC4jb2rvgVCEokYN+L/nLlmO8rfYT/gIpW2A569iJ/3b+0UEasghjuZH/ma3wIs/EQ==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a0165550fb88c4ce',t:'MTc3OTczMDkxMA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
 
 <div class="modal-overlay" id="modal-multi-aulas" onclick="fecharModalOutside(event,'modal-multi-aulas')">
   <div class="modal" style="max-width:520px;">
@@ -3682,5 +3670,6 @@ window.confirmarTransferirAulas = async function() {
 }, d));
 </script>
 <script src="/legal.js" defer></script>
+<script src="/acessibilidade.js" defer></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // ═════════════════════════════════════════════════════════════════════════════
 // SIDED+ — Módulo Planejamento
-// Substitui completamente o antigo "Plano de Curso" (calendario_plano.js +
-// plano-ia.js). Mantém upload de PDF/imagem (sem análise por IA) e adiciona
+// Substitui completamente o antigo "Plano de Curso" (calendario_plano.js).
+// Mantém upload de PDF/imagem do planejamento e adiciona
 // cadastro manual de habilidades BNCC vinculáveis a aulas via aula_habilidades.
 // ═════════════════════════════════════════════════════════════════════════════
 

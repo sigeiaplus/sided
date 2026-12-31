@@ -1,5 +1,5 @@
 // SIDED Service Worker — v1.0
-const CACHE_NAME = 'sided-v2';
+const CACHE_NAME = 'sided-v3';
 
 const PRECACHE = [
   './professor_dashboard.html',
@@ -26,7 +26,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-  if (url.hostname.includes('supabase.co') || url.hostname.includes('googleapis.com')) {
+  if (url.hostname.includes('supabase.co')) {
     event.respondWith(fetch(event.request).catch(() => new Response('', { status: 503 })));
     return;
   }

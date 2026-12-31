@@ -1,6 +1,6 @@
 /* ============================================================================
    SIDED+ — planos_aula.js   (requer planos_core.js carregado antes)
-   Tela própria de Plano de Aula dentro de Planejamento. Sem IA.
+   Tela própria de Plano de Aula dentro de Planejamento.
 
    Integrado em Planejamento pelo botão "Plano de aula" (professor_dashboard.html),
    que chama abrirPlanoDeAula() em planejamento.js, que por sua vez chama:

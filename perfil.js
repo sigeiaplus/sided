@@ -36,7 +36,7 @@ function atualizarAvatarSidebar(fotoUrl) {
       const wrap = btn.id === 'btn-perfil-mobile'
         ? btn.querySelector('.prof-avatar')
         : btn;
-      if (wrap) wrap.innerHTML = `<img src="${fotoUrl}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      if (wrap) wrap.innerHTML = `<img src="${fotoUrl}" alt="Foto de perfil do professor" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
     }
   });
 }
