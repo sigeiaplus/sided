@@ -21,18 +21,69 @@
   var style = document.createElement('style');
   style.id = 'pacote1-sidege-style';
   style.textContent = [
-    ':root{--purple:#0C326F;--purple-dark:#0C326F;--purple-light:#EAF1FF;--blue:#0C326F;--accent:#2563EB}',
+    ':root{--purple:#0C326F;--purple-dark:#0C326F;--purple-light:#EAF1FF;--blue:#0C326F;--accent:#0C326F;--border:#BFDBFE;--text:#172554;--text-muted:#52627D}',
     'body,input,select,textarea,button{font-family:Sora,sans-serif!important}',
-    'input:not([type=checkbox]):not([type=radio]),select,textarea{border:1.5px solid #BFDBFE!important;border-radius:10px!important;background:#fff;color:#172554;min-height:42px;box-sizing:border-box;max-width:100%}',
-    'input:focus,select:focus,textarea:focus{outline:2px solid #93C5FD!important;outline-offset:1px;border-color:#2563EB!important}',
-    'select[multiple]{min-height:112px;padding:8px}',
-    'input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:#0C326F;flex-shrink:0}',
-    '.turma-card,.aval-card,.atalho-card,.filtros-card,.modal{border:1.5px solid #BFDBFE!important;border-radius:14px!important;box-shadow:0 2px 10px rgba(12,50,111,.07)!important;background:#fff}',
-    '.btn-new,.btn-save{background:#0C326F!important;color:#fff!important;border-radius:10px!important}',
+    // Uma borda so, padrao #0C326F no foco, sem contorno duplicado.
+    'input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{border:1.5px solid #BFDBFE!important;border-radius:10px!important;background:#fff;color:#172554;min-height:42px;box-sizing:border-box;max-width:100%;outline:none!important;box-shadow:none!important}',
+    'input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{border-color:#0C326F!important;outline:none!important;box-shadow:none!important}',
+    // Campo dentro de caixa com borda (busca com icone): o input nao tem borda propria.
+    '.search-chip input,.search-chip select,[class*="search-"] input,[class*="busca"] input{border:none!important;outline:none!important;box-shadow:none!important;background:transparent!important;min-height:0!important;border-radius:0!important}',
+    '.search-chip{border:1.5px solid #BFDBFE!important;background:#fff!important}',
+    '.search-chip:focus-within{border-color:#0C326F!important}',
+    // Nada de aparencia do navegador: seletor, data, numero, busca, caixa de selecao.
+    'select{appearance:none!important;-webkit-appearance:none!important}',
+    'input[type=search]{appearance:none!important;-webkit-appearance:none!important}',
+    'input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none}',
+    'input[type=number]{appearance:textfield!important;-moz-appearance:textfield!important}',
+    'input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}',
+    'input[type=checkbox],input[type=radio]{appearance:none!important;-webkit-appearance:none!important;width:20px;height:20px;min-width:20px;border:1.5px solid #0C326F!important;background:#fff;cursor:pointer;flex-shrink:0;vertical-align:middle;margin:0}',
+    'input[type=checkbox]{border-radius:5px!important}',
+    'input[type=radio]{border-radius:50%!important}',
+    'input[type=checkbox]:checked{background:#0C326F url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273.5%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpolyline points=%274 12.5 10 18.5 20 6%27/%3E%3C/svg%3E") center/14px no-repeat!important}',
+    'input[type=radio]:checked{background:radial-gradient(circle,#0C326F 0 5px,#fff 6px)!important}',
+    'input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.45;cursor:not-allowed}',
+    'input[type=checkbox]:focus-visible,input[type=radio]:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #0C326F!important;outline-offset:2px}',
+    // Seletor proprio (botao + lista), nunca a lista do navegador.
+    '.sidege-select-wrap{position:relative;display:inline-block;max-width:100%;vertical-align:middle}',
+    '.sidege-select-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:42px;padding:8px 12px;border:1.5px solid #BFDBFE;border-radius:10px;background:#fff;color:#172554;font-size:13px;font-weight:600;cursor:pointer;text-align:left;box-sizing:border-box}',
+    '.sidege-select-btn:focus,.sidege-select-btn[aria-expanded="true"]{border-color:#0C326F;outline:none}',
+    '.sidege-select-btn:disabled{opacity:.55;cursor:not-allowed}',
+    '.sidege-select-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
+    '.sidege-select-seta{color:#0C326F;font-size:11px;flex-shrink:0}',
+    '.sidege-select-lista{position:absolute;top:calc(100% + 4px);left:0;z-index:100002;min-width:100%;width:max-content;max-width:min(92vw,440px);max-height:288px;overflow:auto;background:#fff;border:1.5px solid #0C326F;border-radius:10px;box-shadow:0 10px 28px rgba(12,50,111,.18);padding:4px;box-sizing:border-box}',
+    '.sidege-select-opcao{display:block;width:100%;padding:10px 12px;border:none;border-radius:7px;background:none;color:#172554;font-size:13px;font-weight:600;text-align:left;cursor:pointer;white-space:normal;word-break:break-word}',
+    '.sidege-select-opcao:hover,.sidege-select-opcao.ativa{background:#EAF1FF}',
+    '.sidege-select-opcao[aria-selected="true"]{background:#0C326F;color:#fff}',
+    '.sidege-select-opcao:disabled{opacity:.45;cursor:not-allowed}',
+    '.sidege-select-oculto{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0!important;pointer-events:none!important;border:none!important;padding:0!important;margin:0!important}',
+    // Azul principal #0C326F no sistema todo (interface); estado semantico permanece.
+    '#cabecalho-principal,.mobile-header,.sidebar-logo{background:#0C326F!important}',
+    '.sidebar,.sidebar-profile,.sidebar-nav{background:#EAF1FF!important}',
+    '.logo-name{color:#fff!important}.logo-sub{color:rgba(255,255,255,.75)!important}',
+    '.prof-avatar{background:#0C326F!important}',
+    '.btn-new,.btn-save,.btn-fechar-tri,.btn-planos,.tab-btn.active,.chip.active,.chip.orange.active,.btn-secondary.active{background:#0C326F!important;color:#fff!important;border-color:#0C326F!important}',
+    '.btn-new,.btn-save{border-radius:10px!important}',
+    '.btn-sair,.logo-name{color:#0C326F!important}',
+    '.sidebar-logo .logo-name{color:#fff!important}',
     '.stb{border-radius:10px!important;color:#0C326F!important}',
-    '.stb-icon{background:#EAF1FF!important}',
-    '.icone-circulo{background:#EAF1FF!important;color:#0C326F!important}',
-    '#cabecalho-principal,.sidebar-logo{background:#0C326F!important}',
+    '.stb:hover{border-color:#0C326F!important;color:#0C326F!important}',
+    '.stb-icon,.icone-circulo{background:#EAF1FF!important;color:#0C326F!important}',
+    '.turma-card,.aval-card,.atalho-card,.filtros-card,.modal,.aula-card,.aluno-row{border:1.5px solid #BFDBFE!important;border-radius:14px!important;box-shadow:0 2px 10px rgba(12,50,111,.07)!important;background:#fff}',
+    '.turma-card:hover,.aula-card:hover{border-color:#0C326F!important}',
+    '.turma-ano{color:#0C326F!important}',
+    '.chip:hover,.btn-secondary:hover,.btn-icon:hover,.btn-disc-turma:hover,.back-btn:hover{border-color:#0C326F!important;color:#0C326F!important}',
+    '.aula-card.selecionada{border-color:#0C326F!important;background:#EAF1FF!important}',
+    '.aula-checkbox{border-color:#BFDBFE!important}',
+    '.aula-card.selecionada .aula-checkbox{background:#0C326F!important;border-color:#0C326F!important}',
+    '.tipo-card.active{border-color:#0C326F!important;background:#EAF1FF!important}',
+    '.gl-bar span{background:#0C326F!important}',
+    // Icone de trocar turma ao lado do nome, sem texto.
+    '#pacote1-trocar-turma{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;margin-left:8px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:16px;line-height:1;cursor:pointer;vertical-align:middle;flex-shrink:0}',
+    '#pacote1-trocar-turma:hover,#pacote1-trocar-turma:focus-visible{background:rgba(255,255,255,.28);outline:2px solid #fff;outline-offset:1px}',
+    '#escola-bar-nome{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px}',
+    // Fechar periodo: tela propria, sem sobrepor.
+    '#modal-fechar-tri.pagina-fechar-periodo{position:static!important;width:auto!important;height:auto!important;z-index:auto!important;background:transparent!important;overflow:visible!important;border-radius:14px}',
+    '#modal-fechar-tri.pagina-fechar-periodo .ft-cabecalho{background:#0C326F!important;border-radius:14px 14px 0 0}',
     '.pacote1-card{background:#fff;border:1.5px solid #BFDBFE;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(12,50,111,.07);min-width:0}',
     '.pacote1-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}',
     '.pacote1-btn{border:1.5px solid #BFDBFE;background:#EAF1FF;color:#0C326F;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;min-height:44px}',
@@ -40,7 +91,7 @@
     '.pacote1-modal{position:fixed;inset:0;background:rgba(12,50,111,.45);z-index:100000;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}',
     '.pacote1-modal.open{display:flex}',
     '.pacote1-modal-box{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:20px;box-sizing:border-box}',
-    '@media(max-width:640px){.pacote1-grid{grid-template-columns:1fr}.pacote1-modal-box{padding:16px}}'
+    '@media(max-width:640px){.pacote1-grid{grid-template-columns:1fr}.pacote1-modal-box{padding:16px}.sidege-select-btn{min-height:44px}}'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -86,6 +137,7 @@
       };
     });
   }
+  window.confirmarSalvarPacote = confirmarSalvar;
   ['salvarChamada', 'salvarAvaliacao', 'salvarNotas', 'salvarTodasNotas', 'salvarNovaAulaCal', 'salvarEdicaoAulaCal'].forEach(function (nome) {
     var original = window[nome];
     if (typeof original !== 'function' || original._pacote1) return;
@@ -261,11 +313,11 @@
     var btn = document.createElement('button');
     btn.id = 'pacote1-trocar-turma';
     btn.type = 'button';
-    btn.textContent = 'Trocar turma';
-    btn.className = 'pacote1-btn';
-    btn.style.cssText = 'margin-left:10px;padding:6px 10px;min-height:36px;font-size:12px';
+    btn.textContent = '\u{1F504}';
+    btn.title = 'Trocar turma';
+    btn.setAttribute('aria-label', 'Trocar turma');
     btn.onclick = abrirTrocaTurma;
-    nome.after(btn);
+    nome.appendChild(btn);
   }
   function abrirTrocaTurma() {
     var lista = window.todasTurmaDisciplinas || [];
@@ -993,7 +1045,275 @@
     window.abrirNotas = abrirNotasNovo;
   }
 
+
+  // Campos padronizados: seletor proprio, data DD/MM/AAAA, sem navegador.
+  var _padronizando = false;
+  function fecharListasSeletor(exceto) {
+    document.querySelectorAll('.sidege-select-lista').forEach(function (l) {
+      if (l !== exceto) l.remove();
+    });
+    document.querySelectorAll('.sidege-select-btn[aria-expanded="true"]').forEach(function (b) {
+      if (!exceto || b.parentElement !== exceto.parentElement) b.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.sidege-select-wrap')) fecharListasSeletor(null);
+  }, true);
+  function rotuloSeletor(sel) {
+    var op = sel.options[sel.selectedIndex];
+    return op ? op.textContent.trim() : '';
+  }
+  function sincronizarSeletor(sel) {
+    var wrap = sel.parentElement;
+    if (!wrap || !wrap.classList.contains('sidege-select-wrap')) return;
+    var btn = wrap.querySelector('.sidege-select-btn');
+    var txt = wrap.querySelector('.sidege-select-txt');
+    if (txt && txt.textContent !== rotuloSeletor(sel)) txt.textContent = rotuloSeletor(sel);
+    if (btn) {
+      btn.disabled = !!sel.disabled;
+      var rotulo = sel.getAttribute('aria-label') || '';
+      var aria = (rotulo ? rotulo + ': ' : '') + rotuloSeletor(sel);
+      if (btn.getAttribute('aria-label') !== aria) btn.setAttribute('aria-label', aria);
+    }
+    var disp = sel.style.display === 'none' ? 'none' : '';
+    if (wrap.style.display !== disp) wrap.style.display = disp;
+  }
+  function escolherOpcao(sel, idx) {
+    if (idx < 0 || idx >= sel.options.length || sel.options[idx].disabled) return;
+    sel.selectedIndex = idx;
+    sincronizarSeletor(sel);
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function abrirListaSeletor(sel, btn) {
+    var wrap = sel.parentElement;
+    var aberta = wrap.querySelector('.sidege-select-lista');
+    if (aberta) { fecharListasSeletor(null); return; }
+    fecharListasSeletor(null);
+    var lista = document.createElement('div');
+    lista.className = 'sidege-select-lista';
+    lista.setAttribute('role', 'listbox');
+    Array.prototype.forEach.call(sel.options, function (op, i) {
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'sidege-select-opcao';
+      item.textContent = op.textContent.trim();
+      item.disabled = !!op.disabled;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', i === sel.selectedIndex ? 'true' : 'false');
+      item.dataset.indice = i;
+      item.onclick = function () {
+        escolherOpcao(sel, i);
+        fecharListasSeletor(null);
+        btn.focus();
+      };
+      lista.appendChild(item);
+    });
+    wrap.appendChild(lista);
+    btn.setAttribute('aria-expanded', 'true');
+    var atual = lista.querySelector('[aria-selected="true"]') || lista.querySelector('.sidege-select-opcao:not(:disabled)');
+    if (atual) { atual.classList.add('ativa'); atual.scrollIntoView({ block: 'nearest' }); }
+    lista.addEventListener('keydown', function (e) { navegarLista(e, sel, btn, lista); });
+    btn.focus();
+  }
+  function navegarLista(e, sel, btn, lista) {
+    var itens = Array.prototype.slice.call(lista.querySelectorAll('.sidege-select-opcao:not(:disabled)'));
+    if (!itens.length) return;
+    var atual = lista.querySelector('.sidege-select-opcao.ativa');
+    var pos = atual ? itens.indexOf(atual) : -1;
+    function ativar(novo) {
+      itens.forEach(function (i) { i.classList.remove('ativa'); });
+      var alvo = itens[Math.max(0, Math.min(itens.length - 1, novo))];
+      alvo.classList.add('ativa');
+      alvo.scrollIntoView({ block: 'nearest' });
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); ativar(pos + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); ativar(pos - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); ativar(0); }
+    else if (e.key === 'End') { e.preventDefault(); ativar(itens.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (atual) escolherOpcao(sel, Number(atual.dataset.indice));
+      fecharListasSeletor(null); btn.focus();
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      fecharListasSeletor(null);
+      if (e.key === 'Escape') { e.preventDefault(); btn.focus(); }
+    } else if (e.key && e.key.length === 1) {
+      var letra = e.key.toLocaleLowerCase('pt-BR');
+      var achou = itens.findIndex(function (i, n) {
+        return n > pos && i.textContent.trim().toLocaleLowerCase('pt-BR').indexOf(letra) === 0;
+      });
+      if (achou < 0) achou = itens.findIndex(function (i) {
+        return i.textContent.trim().toLocaleLowerCase('pt-BR').indexOf(letra) === 0;
+      });
+      if (achou >= 0) ativar(achou);
+    }
+  }
+  function padronizarSeletor(sel) {
+    // Seletores que ja tem widget proprio (plano de aula, aluno do contador)
+    // ou sao internos ocultos nao ganham outro botao por cima.
+    if (sel._pvW || /plano/.test(sel.id || '') || /plano/.test(sel.className || '') ||
+        sel.id === 'cnt-aluno' || sel.id === 'aula-status') return;
+    if (sel.dataset.sidegeSeletor || sel.multiple) { sincronizarSeletor(sel); return; }
+    sel.dataset.sidegeSeletor = '1';
+    var wrap = document.createElement('span');
+    wrap.className = 'sidege-select-wrap';
+    ['width', 'minWidth', 'maxWidth', 'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight'].forEach(function (prop) {
+      if (sel.style[prop]) wrap.style[prop] = sel.style[prop];
+    });
+    if (sel.style.width === '100%') wrap.style.display = 'block';
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add('sidege-select-oculto');
+    sel.setAttribute('aria-hidden', 'true');
+    sel.tabIndex = -1;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sidege-select-btn';
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<span class="sidege-select-txt"></span><span class="sidege-select-seta" aria-hidden="true">&#9660;</span>';
+    wrap.appendChild(btn);
+    btn.addEventListener('click', function () { if (!sel.disabled) abrirListaSeletor(sel, btn); });
+    btn.addEventListener('keydown', function (e) {
+      var lista = wrap.querySelector('.sidege-select-lista');
+      if (lista) { navegarLista(e, sel, btn, lista); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!sel.disabled) abrirListaSeletor(sel, btn);
+      }
+    });
+    sel.addEventListener('change', function () { sincronizarSeletor(sel); });
+    new MutationObserver(function () { sincronizarSeletor(sel); })
+      .observe(sel, { childList: true, attributes: true, attributeFilter: ['style', 'disabled', 'class'] });
+    sincronizarSeletor(sel);
+  }
+  function isoParaBr(v) {
+    var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+  }
+  function padronizarData(inp) {
+    if (inp.dataset.sidegeData) {
+      var proxy = inp.parentElement && inp.parentElement.querySelector('.sidege-data-txt');
+      if (proxy && document.activeElement !== proxy) proxy.value = isoParaBr(inp.value);
+      return;
+    }
+    inp.dataset.sidegeData = '1';
+    var wrap = document.createElement('span');
+    wrap.className = 'sidege-select-wrap';
+    if (inp.style.width) wrap.style.width = inp.style.width;
+    if (inp.style.maxWidth) wrap.style.maxWidth = inp.style.maxWidth;
+    if (inp.style.flex) wrap.style.flex = inp.style.flex;
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    inp.classList.add('sidege-select-oculto');
+    inp.setAttribute('aria-hidden', 'true');
+    inp.tabIndex = -1;
+    var txt = document.createElement('input');
+    txt.type = 'text';
+    txt.className = 'sidege-data-txt';
+    txt.placeholder = 'DD/MM/AAAA';
+    txt.inputMode = 'numeric';
+    txt.autocomplete = 'off';
+    txt.maxLength = 10;
+    txt.style.width = '100%';
+    txt.setAttribute('aria-label', inp.getAttribute('aria-label') || 'Data');
+    txt.value = isoParaBr(inp.value);
+    wrap.appendChild(txt);
+    txt.addEventListener('input', function () {
+      var digitos = txt.value.replace(/\D/g, '').slice(0, 8);
+      txt.value = digitos.replace(/(\d{2})(\d)/, '$1/$2').replace(/(\d{2}\/\d{2})(\d)/, '$1/$2');
+      var m = txt.value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (m) {
+        var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        var valida = d.getFullYear() === Number(m[3]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[1]);
+        inp.value = valida ? m[3] + '-' + m[2] + '-' + m[1] : '';
+      } else if (!txt.value) inp.value = '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    txt.addEventListener('blur', function () { txt.value = isoParaBr(inp.value); });
+    inp.addEventListener('change', function () {
+      if (document.activeElement !== txt) txt.value = isoParaBr(inp.value);
+    });
+  }
+  function padronizarCampos() {
+    if (_padronizando) return;
+    _padronizando = true;
+    try {
+      document.querySelectorAll('select').forEach(padronizarSeletor);
+      document.querySelectorAll('input[type="date"]').forEach(padronizarData);
+      document.querySelectorAll('input[type="number"]').forEach(function (inp) {
+        if (!inp.getAttribute('inputmode')) inp.setAttribute('inputmode', 'decimal');
+      });
+    } finally { _padronizando = false; }
+  }
+  window.padronizarCamposSidege = padronizarCampos;
+
+  // Fechar periodo: tela propria com rota /fechar-periodo, sem sobrepor.
+  var retornoFechamento = null;
+  function mostrarTelaFechamento() {
+    var el = document.getElementById('modal-fechar-tri');
+    var col = document.getElementById('col-main');
+    if (!el || !col) return;
+    if (typeof esconderTudo === 'function') esconderTudo();
+    var dash = document.getElementById('dashboard-screen');
+    if (dash) dash.style.display = 'none';
+    var inicio = document.getElementById('pagina-inicio-turma');
+    if (inicio) inicio.style.display = 'none';
+    col.appendChild(el);
+    el.classList.add('pagina-fechar-periodo');
+    el.style.cssText = 'display:block;position:static;width:auto;height:auto;z-index:auto;background:transparent;overflow:visible;';
+    var cab = el.firstElementChild;
+    if (cab) cab.classList.add('ft-cabecalho');
+    if (typeof atualizarCabecalho === 'function') {
+      atualizarCabecalho({ info: 'Fechar período', titulo: (window.turmaAtiva && turmaAtiva.nome) || 'Fechamento de período', detalhe: 'Voltar', voltarFn: 'fecharModalFechamento', cor: '#0C326F' });
+    }
+    if (typeof atualizarHeaderMobile === 'function') atualizarHeaderMobile('Fechar período', '', true, false);
+    padronizarCampos();
+    window.scrollTo(0, 0);
+  }
+  var fecharOriginalTela = window.abrirFecharTrimestre;
+  window.abrirFecharTrimestre = function () { return window.abrirTelaFecharPeriodo(); };
+  // (a trava do contador ja envolve abrirFecharTrimestre acima; aqui so a tela)
+  window.abrirTelaFecharPeriodo = async function () {
+    if (location.pathname !== '/fechar-periodo') {
+      retornoFechamento = {
+        pagina: paginaAtual,
+        caminho: location.pathname + location.search,
+        turmaId: window.turmaAtiva && turmaAtiva.id || null
+      };
+      history.pushState({ pagina: 'fechar-periodo', retorno: retornoFechamento }, '', '/fechar-periodo');
+    }
+    await fecharOriginalTela();
+    mostrarTelaFechamento();
+  };
+  window.fecharModalFechamento = async function () {
+    var el = document.getElementById('modal-fechar-tri');
+    if (el) el.style.display = 'none';
+    if (typeof ftDivisaoEscolhida !== 'undefined') ftDivisaoEscolhida = null;
+    var retorno = retornoFechamento || (history.state && history.state.retorno) || null;
+    retornoFechamento = null;
+    if (retorno && retorno.turmaId && window.turmaAtiva && String(turmaAtiva.id) === String(retorno.turmaId) && retorno.pagina) {
+      history.pushState({ pagina: retorno.pagina, turmaId: String(retorno.turmaId) }, '', retorno.caminho);
+      if (retorno.pagina === 'inicio') await abrirInicioTurma();
+      else await abrirPaginaPacote(retorno.pagina);
+    } else if (typeof voltarDashboard === 'function') {
+      voltarDashboard();
+    }
+  };
+  window.addEventListener('popstate', function (e) {
+    if (location.pathname === '/fechar-periodo') {
+      retornoFechamento = e.state && e.state.retorno || retornoFechamento;
+      fecharOriginalTela().then(mostrarTelaFechamento);
+    } else {
+      var el = document.getElementById('modal-fechar-tri');
+      if (el && el.classList.contains('pagina-fechar-periodo')) el.style.display = 'none';
+    }
+  });
+
   function iniciar() {
+    padronizarCampos();
     limparInterface();
     adicionarBotoesSidebar();
     adicionarVersao();
@@ -1004,8 +1324,11 @@
     garantirTipoAula();
     garantirIdentidadeCarregamento();
     verificarAtualizacao();
+    if (location.pathname === '/fechar-periodo') {
+      setTimeout(function () { window.abrirTelaFecharPeriodo(); }, 0);
+    }
     new MutationObserver(function () {
-      limparInterface(); adicionarBotoesSidebar(); adicionarVersao(); adicionarBotaoTroca(); garantirIdentidadeCarregamento(); garantirTipoAula();
+      padronizarCampos(); limparInterface(); adicionarBotoesSidebar(); adicionarVersao(); adicionarBotaoTroca(); garantirIdentidadeCarregamento(); garantirTipoAula();
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);

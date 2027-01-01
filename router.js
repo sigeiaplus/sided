@@ -87,7 +87,7 @@ async function _carregarContextoTurmaViaDisciplina(td, modulo) {
 const todasPaginas = [
   'turma-screen','pagina-aulas','pagina-chamada','pagina-avaliacoes','notas-screen',
   'pagina-relatorio-geral','pagina-mapeamento-sala',
-  'pagina-calendario-escolar','pagina-comunicacao','pagina-planejamento'
+  'pagina-calendario-escolar','pagina-comunicacao','pagina-planejamento','modal-fechar-tri'
 ];
 
 const _abaParaSegmento = {
@@ -406,6 +406,7 @@ async function _executarAbrirPagina(pagina, opts = {}) {
 
 // Controla a entrada/restauração por URL
 async function roteadorRestaurar() {
+  if (window.location.pathname === '/fechar-periodo') return; // tela propria (pacote1.js)
   const { pagina, turmaId, tri } = _parsearUrl(window.location.pathname, window.location.search);
 
   // Primeiro tenta restaurar da sessão!
@@ -464,6 +465,7 @@ let _popstateRegistrado = false;
 async function roteadorInicializar() {
   if (!_popstateRegistrado) {
     window.addEventListener('popstate', async (e) => {
+    if (window.location.pathname === '/fechar-periodo' || (e.state && e.state.pagina === 'fechar-periodo')) return;
     if (e.state) {
       const { pagina, turmaId, opts } = e.state;
       if (pagina === 'dashboard' || !turmaId) {

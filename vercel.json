@@ -7,6 +7,10 @@
     {
       "source": "/dashboard",
       "destination": "/professor_dashboard.html"
+    },
+    {
+      "source": "/fechar-periodo",
+      "destination": "/professor_dashboard.html"
     }
   ],
   "headers": [

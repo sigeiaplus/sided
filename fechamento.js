@@ -410,7 +410,7 @@ function renderFechamentoCategoria(categoria) {
 async function confirmarFecharTrimestre(tdId, disciplina, btn) {
   if (disciplina && typeof disciplina === 'object') { btn = disciplina; disciplina = ''; }
   const discMsg = disciplina ? ` (${disciplina})` : '';
-  if (!confirm(`Tem certeza? Após fechar${discMsg}, nenhum dado poderá ser editado. Somente o Administrador poderá reabrir.`)) return;
+  const executar = async () => {
   btn.disabled = true;
   btn.textContent = 'Fechando...';
   const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
@@ -438,7 +438,6 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
     // `divisao_id` só é gravado depois de confirmar que a coluna existe.
     const bodyFinal = await divisoesComDivisaoId('trimestres_fechados', body, divisaoFechada);
     await api('trimestres_fechados', { method: 'POST', body: JSON.stringify(bodyFinal) });
-    mostrarToast('Divisão fechada com sucesso! Somente visualização até o Administrador reabrir.');
     btn.textContent = '✓ Fechado!';
     btn.style.background = '#22C55E';
     if (typeof invalidarCacheBloqueio === 'function') invalidarCacheBloqueio(ftTriAtivo);
@@ -451,7 +450,16 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
     btn.disabled = false;
     btn.textContent = 'Fechar divisão';
     mostrarErro('Erro ao fechar. Tente novamente.');
+    throw e;
   }
+  };
+  if (typeof window !== 'undefined' && window.confirmarSalvarPacote) {
+    return window.confirmarSalvarPacote(
+      `fechar a divisão${discMsg}. Após fechar, nenhum dado poderá ser editado. Somente o Administrador poderá reabrir`,
+      executar);
+  }
+  if (!confirm(`Tem certeza? Após fechar${discMsg}, nenhum dado poderá ser editado. Somente o Administrador poderá reabrir.`)) return;
+  return executar();
 }
 
 async function irParaTurmaDisc(turmaId, pagina, disciplina) {
@@ -473,7 +481,8 @@ async function irParaTurmaDisc(turmaId, pagina, disciplina) {
 }
 
 async function irParaTurma(turmaId, pagina) {
-  fecharModalFechamento();
+  document.getElementById('modal-fechar-tri').style.display = 'none';
+  ftDivisaoEscolhida = null;
   if (!todasTurmas.find(t => t.id === turmaId)) {
     const profData = JSON.parse(sessionStorage.getItem('prof_data') || '{}');
     await carregarTurmas(profData.id);
