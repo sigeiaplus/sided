@@ -403,7 +403,7 @@
     .aula-checkbox:hover { border-color: var(--purple); }
     .aula-checkbox input[type="checkbox"] { display: none; }
     .aula-card.selecionada .aula-checkbox { background: var(--purple); border-color: var(--purple); }
-    .aula-card.selecionada .aula-checkbox::before { content: '✓'; color: white; font-size: 12px; font-weight: bold; }
+    .aula-card.selecionada .aula-checkbox::before { content: ''; display:block; width:12px; height:12px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='4 12.5 10 18.5 20 6'/%3E%3C/svg%3E") center/contain no-repeat; }
 
     /* CHAMADA */
     .chamada-list { display: flex; flex-direction: column; gap: 8px; }
@@ -1128,7 +1128,7 @@
       </div>
       <div class="turmas-header" id="turmas-header">Minhas turmas</div>
       <div class="turmas-grid" id="turmas-grid">
-        <div class="turma-empty">Carregando turmas...</div>
+        <div class="sidege-skeleton" aria-label="Carregando turmas"><span></span><span></span><span></span></div>
       </div>
     </div>
 
@@ -1585,7 +1585,7 @@
             <button id="btn-alertas" onclick="event.stopPropagation();event.preventDefault();abrirAlertasRisco(event)" title="Ver alunos em risco de reprovação"
               style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1.5px solid #FBBFBF;background:#FEF2F2;font-family:'Sora',sans-serif;font-size:12px;font-weight:600;color:#DC2626;cursor:pointer;transition:all 0.15s;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-              ⚠ Alertas
+              Alertas
             </button>
             <!-- Toggle heatmap -->
             <button id="btn-heatmap" onclick="toggleHeatmap()" title="Ativar/desativar heatmap de desempenho"
@@ -2224,7 +2224,7 @@
             <span>Linha completa</span>
           </button>
           <button type="button" class="tipo-card tipo-card-rec" data-tipo="confirmar_nota" onclick="selecionarTipoAvaliacao(this)" style="border-color:#7C3AED;background:#FAF5FF;">
-            <strong style="color:#7C3AED;">✓ Confirmar Nota</strong>
+            <strong style="color:#7C3AED;display:inline-flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9"/></svg>Confirmar Nota</strong>
             <span>Nota fechada do trimestre</span>
           </button>
         </div>
@@ -2568,6 +2568,7 @@
 })();
 // ═══ FIM DO DIAGNÓSTICO TEMPORÁRIO ═══
 </script>
+<script src="/icones.js"></script>
 <script src="/api.js"></script>
 <script src="/state.js"></script>
 <script src="/ano-letivo.js"></script>
@@ -2644,8 +2645,8 @@
 
     <!-- Abas de navegação da ficha -->
     <div style="display:flex;border-bottom:2px solid var(--border);background:var(--white);">
-      <button id="ficha-aba-notas" onclick="fichaAbaSwitch('notas')" style="flex:1;padding:12px 6px;border:none;background:none;font-family:'Sora',sans-serif;font-size:12px;font-weight:700;cursor:pointer;color:var(--purple);border-bottom:2px solid var(--purple);margin-bottom:-2px;transition:all 0.15s;">📊 Notas</button>
-      <button id="ficha-aba-faltas" onclick="fichaAbaSwitch('faltas')" style="flex:1;padding:12px 6px;border:none;background:none;font-family:'Sora',sans-serif;font-size:12px;font-weight:700;cursor:pointer;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all 0.15s;">📋 Faltas</button>
+      <button id="ficha-aba-notas" onclick="fichaAbaSwitch('notas')" style="flex:1;padding:12px 6px;border:none;background:none;font-family:'Sora',sans-serif;font-size:12px;font-weight:700;cursor:pointer;color:var(--purple);border-bottom:2px solid var(--purple);margin-bottom:-2px;transition:all 0.15s;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px;"><line x1="6" y1="20" x2="6" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="14"/></svg>Notas</button>
+      <button id="ficha-aba-faltas" onclick="fichaAbaSwitch('faltas')" style="flex:1;padding:12px 6px;border:none;background:none;font-family:'Sora',sans-serif;font-size:12px;font-weight:700;cursor:pointer;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all 0.15s;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>Faltas</button>
     </div>
 
     <!-- ABA NOTAS -->
@@ -3190,7 +3191,7 @@ window.confirmarCopiarAula = async function() {
     new Set(criadas.map(a => String(a.turma_id)).filter(id => id !== String(turmaAtiva?.id))).forEach(id => { if (typeof cacheInvalidar === 'function') cacheInvalidar(id); });
     const modal = document.getElementById('modal-copiar-aula');
     if (modal) modal.classList.remove('open');
-    if (typeof mostrarToast === 'function') mostrarToast(`✓ ${criadas.length} aula${criadas.length > 1 ? 's' : ''} copiada${criadas.length > 1 ? 's' : ''}!`);
+    if (typeof mostrarToast === 'function') mostrarToast(`${criadas.length} aula${criadas.length > 1 ? 's' : ''} copiada${criadas.length > 1 ? 's' : ''}!`);
     window.aulaParaCopiar = null; window.aulasParaCopiar = null;
     if (typeof modoSelecaoAulas !== 'undefined' && modoSelecaoAulas) { modoSelecaoAulas = false; if (typeof limparSelecaoAulas === 'function') limparSelecaoAulas(); }
     if (typeof carregarAulas === 'function') await carregarAulas();
@@ -3315,7 +3316,7 @@ window.confirmarCopiarAvaliacao = async function() {
     if (turmasParaCriar.includes(String(turmaAtiva?.id))) { if (typeof carregarAvaliacoes === 'function') await carregarAvaliacoes(); }
 
     const nomesCriadas = turmasParaCriar.map(id => (todasTurmas.find(t => String(t.id) === String(id))?.nome) || id).join(', ');
-    if (typeof mostrarToast === 'function') mostrarToast(`✓ Avaliação clonada para: ${nomesCriadas}`);
+    if (typeof mostrarToast === 'function') mostrarToast(`Avaliação clonada para: ${nomesCriadas}`);
 
     if (conflitosEl) {
       if (turmasComConflito.length) {
@@ -3638,7 +3639,7 @@ window.confirmarTransferirAulas = async function() {
     document.getElementById('modal-transferir-aulas').classList.remove('open');
     window._idsParaTransferir = null;
 
-    let msg = `✓ ${totalCriadas} aula${totalCriadas !== 1 ? 's' : ''} transferida${totalCriadas !== 1 ? 's' : ''} para ${turmasDestino.length} turma${turmasDestino.length !== 1 ? 's' : ''}!`;
+    let msg = `${totalCriadas} aula${totalCriadas !== 1 ? 's' : ''} transferida${totalCriadas !== 1 ? 's' : ''} para ${turmasDestino.length} turma${turmasDestino.length !== 1 ? 's' : ''}!`;
     if (copiarChamada && totalChamadas > 0) msg += ` (${totalChamadas} chamadas copiadas)`;
     if (typeof mostrarToast === 'function') mostrarToast(msg);
 

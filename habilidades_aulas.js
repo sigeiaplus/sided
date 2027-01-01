@@ -124,7 +124,7 @@
       <div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;background:#EEF2FF;">
         <div style="flex:1;min-width:0;"><span style="font-family:'Space Mono',monospace;font-size:12px;font-weight:700;color:#3B4FE4;">${esc(s.codigo)}</span>
           <div style="font-size:12px;color:var(--text);line-height:1.45;margin-top:2px;">${esc(s.descricao)}</div></div>
-        <button onclick="habBnccRemoverSelecao('${s.id}')" title="Remover da seleção" style="border:none;background:none;color:#DC2626;font-size:14px;cursor:pointer;padding:0 4px;">✕</button>
+        <button onclick="habBnccRemoverSelecao('${s.id}')" title="Remover da seleção" style="border:none;background:none;color:#DC2626;font-size:14px;cursor:pointer;padding:0 4px;">${iconeSidege('x',14)}</button>
       </div>`).join('') : '<div style="font-size:12px;color:var(--text-muted);">Nenhuma habilidade selecionada.</div>';
   }
 
@@ -151,7 +151,7 @@
   // ── Modal: vincular a várias aulas ───────────────────────────────────────
   window.habBnccAbrirModalAulas = async function () {
     if (!_sel.length) return;
-    if (!turmaDisciplinaAtiva?.id) { mostrarToast('❌ Selecione uma turma/disciplina.'); return; }
+    if (!turmaDisciplinaAtiva?.id) { mostrarToast('Selecione uma turma/disciplina.'); return; }
     await _carregarAulasEVinculos();
     _modalAulasSel = new Set();
     document.getElementById('hab-bncc-modal-busca').value = '';
@@ -203,7 +203,7 @@
         if (!existentes.has(k)) { existentes.add(k); novos.push({ aula_id: aid, habilidade_id: hid }); }
       }));
       if (novos.length) await api('aula_habilidades', { method: 'POST', body: JSON.stringify(novos) });
-      mostrarToast(novos.length ? `✅ ${novos.length} vínculo(s) criado(s)!` : 'ℹ️ Todos os vínculos já existiam.');
+      mostrarToast(novos.length ? `${novos.length} vínculo(s) criado(s)!` : 'Todos os vínculos já existiam.');
       fecharModal('modal-hab-bncc-aulas');
       if (typeof window._habilidadesAulaInvalidarCache === 'function') window._habilidadesAulaInvalidarCache();
       await _carregarAulasEVinculos();
@@ -229,7 +229,7 @@
           if (!a) return '';
           return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;border:1.5px solid var(--border);font-size:11px;margin:0 6px 6px 0;">
             ${_fmtData(a.data)} · ${esc((a.nome || '').slice(0, 30))}
-            <button onclick="habBnccDesvincular('${a.id}','${hid}')" title="Desvincular só desta aula" style="border:none;background:none;color:#DC2626;cursor:pointer;padding:0;">✕</button></span>`;
+            <button onclick="habBnccDesvincular('${a.id}','${hid}')" title="Desvincular só desta aula" style="border:none;background:none;color:#DC2626;cursor:pointer;padding:0;">${iconeSidege('x',14)}</button></span>`;
         }).join('');
         return `<div style="margin-bottom:10px;"><span style="font-family:'Space Mono',monospace;font-size:12px;font-weight:700;color:#3B4FE4;">${esc(s.codigo)}</span>
           <div style="margin-top:6px;">${chips || '<span style="font-size:12px;color:var(--text-muted);">Nenhuma aula vinculada ainda.</span>'}</div></div>`;
@@ -242,8 +242,8 @@
       _vinculos = _vinculos.filter(v => !(String(v.aula_id) === String(aulaId) && String(v.habilidade_id) === String(habId)));
       if (typeof window._habilidadesAulaInvalidarCache === 'function') window._habilidadesAulaInvalidarCache();
       _renderVinculos();
-      mostrarToast('✅ Vínculo removido desta aula.');
-    } catch (e) { console.error('[HAB BNCC] desvincular', e); mostrarToast('❌ Erro ao desvincular.'); }
+      mostrarToast('Vínculo removido desta aula.');
+    } catch (e) { console.error('[HAB BNCC] desvincular', e); mostrarToast('Erro ao desvincular.'); }
   };
 
   window.iniciarCardHabilidadesBncc = iniciarCardHabilidadesBncc;

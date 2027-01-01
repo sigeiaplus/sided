@@ -10,7 +10,7 @@
     var caminho = location.pathname || '';
     return caminho.indexOf('professor_dashboard') !== -1 ||
       caminho === '/dashboard' || caminho.indexOf('/dashboard/') === 0 ||
-      caminho.indexOf('/turma/') === 0;
+      caminho.indexOf('/turma/') === 0 || caminho === '/fechar-periodo';
   }
   function escolha() {
     try { return localStorage.getItem(CHAVE); } catch (e) { return null; }
@@ -77,6 +77,12 @@
   }
 
   function rodape() {
+    // Termos/Coleta/Cookies so na landing e paginas publicas, nunca na area logada.
+    if (areaLogada()) {
+      var existente = document.getElementById('sigeia-rodape-legal');
+      if (existente) existente.remove();
+      return;
+    }
     if (document.getElementById('sigeia-rodape-legal')) return;
     var footer = document.createElement('footer');
     footer.id = 'sigeia-rodape-legal';

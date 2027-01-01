@@ -63,7 +63,7 @@ async function _ocrCarregarSupabase(alunoId) {
     }));
   } catch(e) {
     console.error('[OCR] Falha ao carregar do Supabase:', e.message);
-    mostrarToast('⚠️ Erro ao carregar ocorrências: ' + e.message);
+    mostrarToast('Erro ao carregar ocorrências: ' + e.message);
     return [];
   }
 }
@@ -227,10 +227,10 @@ async function ocrSalvar() {
       ocr.id = novoId;
       mostrarToast('Ocorrência registrada com sucesso!');
     } else {
-      mostrarToast('⚠️ Salvo mas sem ID retornado. Verifique o console.');
+      mostrarToast('Salvo mas sem ID retornado. Verifique o console.');
     }
   } catch(e) {
-    mostrarToast('❌ Erro ao salvar: ' + e.message);
+    mostrarToast('Erro ao salvar: ' + e.message);
     console.error('[OCR] Falha completa ao salvar:', e);
   } finally {
     if (btnSalvar) { btnSalvar.disabled = false; btnSalvar.textContent = 'Registrar Ocorrência'; }
@@ -310,7 +310,7 @@ async function ocrExcluir(id, alunoId) {
     await _ocrExcluirSupabase(id);
     mostrarToast('Ocorrência excluída.');
   } catch(e) {
-    mostrarToast('❌ Erro ao excluir: ' + e.message);
+    mostrarToast('Erro ao excluir: ' + e.message);
     console.error('[OCR] Erro ao excluir:', e);
   }
   // Se estiver no feed, recarrega o feed; senão, atualiza o histórico do aluno
@@ -393,7 +393,7 @@ async function ocrRenderFeed() {
     const lista = await _ocrCarregarSupabase(null);
     if (!lista.length) {
       el.innerHTML = `<div style="text-align:center;padding:48px 20px;">
-        <div style="font-size:32px;margin-bottom:12px;">📋</div>
+        <div style="margin-bottom:12px;color:#0C326F;">${iconeSidege('prancheta',40)}</div>
         <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px;">Nenhuma ocorrência registrada</div>
         <div style="font-size:12px;color:var(--text-muted);">Clique em <strong>+ Nova ocorrência</strong> para registrar.</div>
       </div>`;

@@ -383,7 +383,7 @@ async function alterarStatusSelecionadas(novoStatus) {
     if (aula) aula.status = novoStatus;
   });
   cacheSalvar(turmaAtiva.id, 'aulas', aulasTurma);
-  mostrarToast(`✓ ${n} aula${n > 1 ? 's' : ''} marcada${n > 1 ? 's' : ''} como ${labels[novoStatus]}!`);
+  mostrarToast(`${n} aula${n > 1 ? 's' : ''} marcada${n > 1 ? 's' : ''} como ${labels[novoStatus]}!`);
   limparSelecaoAulas();
   renderListaAulas();
   atualizarContadorAulas();
@@ -400,7 +400,7 @@ async function excluirAulasSelecionadas() {
   window.aulasTurma = aulasTurma = aulasTurma.filter(a => !idSet.has(String(a.id)));
   ids.forEach(id => delete _chamadaCache[id]);
   cacheSalvar(turmaAtiva.id, 'aulas', aulasTurma);
-  mostrarToast(`✓ ${n} aula${n > 1 ? 's' : ''} excluída${n > 1 ? 's' : ''}!`);
+  mostrarToast(`${n} aula${n > 1 ? 's' : ''} excluída${n > 1 ? 's' : ''}!`);
   limparSelecaoAulas();
   renderListaAulas();
   atualizarContadorAulas();
@@ -553,9 +553,9 @@ function _atualizarInfoStatusModal() {
   if (!infoEl) return;
 
   const configs = {
-    futura:   { bg: '#EFF6FF', border: '#BFDBFE', color: '#1E40AF', icone: '📅', texto: 'Aula <b>futura</b> — a data ainda não chegou.' },
+    futura:   { bg: '#EFF6FF', border: '#BFDBFE', color: '#1E40AF', icone: iconeSidege('calendario',18), texto: 'Aula <b>futura</b> — a data ainda não chegou.' },
     pendente: { bg: '#FFFBEB', border: '#FDE68A', color: '#92400E', icone: '⏳', texto: 'Aula <b>pendente</b> — data passada sem chamada lançada.' },
-    lecionada:{ bg: '#F0FDF4', border: '#BBF7D0', color: '#166534', icone: '✅', texto: 'Aula <b>lecionada</b> — chamada já registrada.' },
+    lecionada:{ bg: '#F0FDF4', border: '#BBF7D0', color: '#166534', icone: iconeSidege('check-circulo',18), texto: 'Aula <b>lecionada</b> — chamada já registrada.' },
   };
 
   if (!dataISO) {
@@ -1552,7 +1552,7 @@ window.salvarMultiAulas = async function() {
     if (typeof renderListaAulas === 'function') renderListaAulas();
     if (typeof atualizarContadorAulas === 'function') atualizarContadorAulas();
     if (typeof atualizarCalendario === 'function') atualizarCalendario('cal-aula');
-    if (typeof mostrarToast === 'function') mostrarToast(`✓ ${criadas.length} aula${criadas.length > 1 ? 's' : ''} criada${criadas.length > 1 ? 's' : ''}!`);
+    if (typeof mostrarToast === 'function') mostrarToast(`${criadas.length} aula${criadas.length > 1 ? 's' : ''} criada${criadas.length > 1 ? 's' : ''}!`);
 
     btn.textContent = 'Criar aulas';
     SalvarDirty.rearmar('multi-aulas');
@@ -1826,7 +1826,7 @@ async function exportarAulasPDF(lista, nomeArquivo) {
     const nome = nomeArquivo
       || `aulas_${(turmaAtiva?.nome || 'turma').replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
     doc.save(nome);
-    if (typeof mostrarToast === 'function') mostrarToast(`✓ ${lista.length} aula${lista.length > 1 ? 's' : ''} exportada${lista.length > 1 ? 's' : ''} em PDF!`);
+    if (typeof mostrarToast === 'function') mostrarToast(`${lista.length} aula${lista.length > 1 ? 's' : ''} exportada${lista.length > 1 ? 's' : ''} em PDF!`);
   } catch (e) {
     console.error('[ExportarAulasPDF]', e);
     if (typeof mostrarErro === 'function') mostrarErro('Erro ao exportar PDF: ' + e.message);
@@ -2016,7 +2016,7 @@ async function _processarImportacaoAulasPDF(file) {
     if (typeof renderListaAulas === 'function') renderListaAulas();
     if (typeof atualizarContadorAulas === 'function') atualizarContadorAulas();
     if (typeof atualizarCalendario === 'function') atualizarCalendario('cal-aula');
-    if (typeof mostrarToast === 'function') mostrarToast(`✓ ${criadas.length} aula${criadas.length > 1 ? 's' : ''} importada${criadas.length > 1 ? 's' : ''}!`);
+    if (typeof mostrarToast === 'function') mostrarToast(`${criadas.length} aula${criadas.length > 1 ? 's' : ''} importada${criadas.length > 1 ? 's' : ''}!`);
   } catch (e) {
     console.error('[ImportarAulasPDF]', e);
     if (typeof mostrarErro === 'function') mostrarErro('Erro ao importar PDF: ' + e.message);

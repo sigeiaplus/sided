@@ -162,11 +162,11 @@ function renderRelatorio(dados, avalTri) {
       }
       <td style="font-weight:700;color:${r.abaixo?'#C0392B':'var(--success)'};">
         ${r.total.toFixed(1)}<span style="font-weight:400;font-size:11px;color:var(--text-muted);"> / ${r.totalEsperado ?? '—'}</span>
-        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.media == null ? 'Pontuação da divisão não cadastrada' : (r.abaixo?'⚠ Abaixo da média ('+r.media+')':'✓ Acima da média')}</div>
+        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.media == null ? 'Pontuação da divisão não cadastrada' : (r.abaixo?iconeSidege('alerta',12)+' Abaixo da média ('+r.media+')':iconeSidege('check',12)+' Acima da média')}</div>
       </td>
       <td style="font-weight:700;color:${r.notaFechada !== null ? '#7C3AED' : 'var(--text-muted)'};text-align:center;">
         ${r.notaFechada !== null
-          ? `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;"><strong style="font-size:14px;">${Number(r.notaFechada).toFixed(1)}</strong><span style="font-size:9px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;padding:1px 5px;font-weight:700;">✎ confirmada</span></span>`
+          ? `<span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;"><strong style="font-size:14px;">${Number(r.notaFechada).toFixed(1)}</strong><span style="font-size:9px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;padding:1px 5px;font-weight:700;">${iconeSidege("lapis",10)} confirmada</span></span>`
           : '<span style="font-size:12px;color:var(--text-muted);">—</span>'}
       </td>
       <td style="color:${r.faltas>0?'#C0392B':'var(--text-muted)'};">${r.faltas}</td>
@@ -372,10 +372,10 @@ function _renderRelatorioTotal(dados) {
           <span style="font-weight:600;color:${r.abaixo?'#C0392B':'var(--text)'};">${r.aluno.nome_completo}${tagRemanejado(r.aluno)}${tagMatriculaEncerrada(r.aluno)}</span>
         </div>
       </td>
-      ${r.divs.map(d => `<td style="font-weight:600;color:${d.temDados?'var(--text)':'var(--text-muted)'};">${d.temDados ? Number(d.nota).toFixed(1) : '—'}${d.confirmada ? '<div style="font-size:9px;color:#1D4ED8;font-weight:700;">✎</div>' : ''}</td>`).join('')}
+      ${r.divs.map(d => `<td style="font-weight:600;color:${d.temDados?'var(--text)':'var(--text-muted)'};">${d.temDados ? Number(d.nota).toFixed(1) : '—'}${d.confirmada ? '<div style="font-size:9px;color:#1D4ED8;font-weight:700;">${iconeSidege("lapis",10)}</div>' : ''}</td>`).join('')}
       <td style="font-weight:700;color:${r.abaixo?'#C0392B':'var(--success)'};">
         ${r.total.toFixed(1)}<span style="font-weight:400;font-size:11px;color:var(--text-muted);"> / ${r.totalEsperado || '—'}</span>
-        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.media == null ? 'Pontuação da divisão não cadastrada' : (r.abaixo?'⚠ Abaixo da média ('+r.media+')':'✓ Acima da média')}</div>
+        <div style="font-size:10px;margin-top:2px;color:${r.abaixo?'#C0392B':'#15803D'};">${r.media == null ? 'Pontuação da divisão não cadastrada' : (r.abaixo?iconeSidege('alerta',12)+' Abaixo da média ('+r.media+')':iconeSidege('check',12)+' Acima da média')}</div>
       </td>
       <td style="color:${r.faltas>0?'#C0392B':'var(--text-muted)'};">${r.faltas}</td>
     </tr>`).join('');
@@ -451,7 +451,7 @@ async function abrirAlertasRisco(event) {
 
   if (!emRisco.length) {
     lista.innerHTML = `<div style="text-align:center;padding:40px 20px;">
-      <div style="font-size:32px;margin-bottom:12px;">🎉</div>
+      <div style="margin-bottom:12px;color:#15803D;">${iconeSidege('check-circulo',40)}</div>
       <div style="font-size:14px;font-weight:700;color:var(--success);">Nenhum aluno em risco!</div>
       <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Todos com nota e frequência adequadas neste trimestre.</div>
     </div>`;
@@ -531,7 +531,7 @@ function renderRelatorioGrade(dados) {
     const pctNota = r.totalEsperado > 0 ? Math.round((r.total / r.totalEsperado) * 100) : 0;
     const statusColor = r.abaixo ? '#DC2626' : '#16A34A';
     const statusBg = r.abaixo ? '#FEF2F2' : '#F0FDF4';
-    const statusLabel = r.abaixo ? '⚠ Abaixo da média' : '✓ Acima da média';
+    const statusLabel = r.abaixo ? iconeSidege('alerta',12)+' Abaixo da média' : iconeSidege('check',12)+' Acima da média';
     const inicial = r.aluno.nome_completo.charAt(0).toUpperCase();
     return `
     <div onclick="abrirFichaAluno('${r.aluno.id}')" style="background:${r.abaixo?'#FFF8F8':'var(--white)'};border:1.5px solid ${r.abaixo?'#FBBFBF':'var(--border)'};border-radius:12px;padding:16px;cursor:pointer;transition:box-shadow 0.15s;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" onmouseover="this.style.boxShadow='0 4px 14px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
@@ -769,7 +769,7 @@ async function abrirFichaAluno(alunoId) {
       <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:${abaixo?'#FFF0F0':'var(--white)'};border:1.5px solid ${abaixo?'#FBBFBF':'var(--border)'};border-radius:10px;cursor:pointer;" onclick="toggleFichaTri('ficha-tri-${tri}',this)">
         <span style="font-size:13px;font-weight:700;color:${abaixo?'#C0392B':'var(--text)'};">${divisaoRotulo(div)} — ${ano}</span>
         <div style="display:flex;align-items:center;gap:10px;">
-          ${notaConfTri !== null ? `<span style="font-size:9px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;padding:2px 6px;font-weight:700;">✎ confirmada</span>` : ''}
+          ${notaConfTri !== null ? `<span style="font-size:9px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;border-radius:4px;padding:2px 6px;font-weight:700;">${iconeSidege("lapis",10)} confirmada</span>` : ''}
           <span style="font-size:14px;font-weight:700;color:${abaixo?'#C0392B':'var(--purple)'};">${somaTri.toFixed(1)}/${maxPorTri[tri] ?? '—'}</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${abaixo?'#C0392B':'var(--purple)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         </div>
@@ -777,7 +777,7 @@ async function abrirFichaAluno(alunoId) {
 
       <!-- Detalhe expandível -->
       <div id="ficha-tri-${tri}" style="display:none;background:#FAFBFF;border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;padding:14px 16px;">
-        ${notaConfTri !== null ? `<div style="margin-bottom:10px;padding:8px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;font-size:12px;color:#1D4ED8;font-weight:600;">✎ Nota final confirmada pelo professor: <strong>${somaTri.toFixed(1)} pts</strong>. As notas abaixo são para referência.</div>` : ''}
+        ${notaConfTri !== null ? `<div style="margin-bottom:10px;padding:8px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;font-size:12px;color:#1D4ED8;font-weight:600;">${iconeSidege('lapis',12)} Nota final confirmada pelo professor: <strong>${somaTri.toFixed(1)} pts</strong>. As notas abaixo são para referência.</div>` : ''}
         <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">${isFundI ? 'Nota por Disciplina' : (turmaAtiva?.disciplina || 'Disciplina')} — ${turmaAtiva?.nome || ''}</div>
         <table style="width:100%;font-size:13px;border-collapse:collapse;${notaConfTri !== null ? 'opacity:0.65;' : ''}">
           <tr style="border-bottom:1px solid var(--border);">
@@ -1095,7 +1095,7 @@ async function renderFichaFaltas(alunoId) {
     const faltas = await api(`chamadas?aluno_id=eq.${alunoId}&presente=eq.false&select=aula_id,falta_abonada,falta_justificada,aulas(id,data,nome)`) || [];
 
     if (!faltas.length) {
-      el.innerHTML = `<div style="text-align:center;padding:32px;color:#16A34A;font-size:13px;font-weight:600;">✅ Nenhuma falta registrada!</div>`;
+      el.innerHTML = `<div style="text-align:center;padding:32px;color:#16A34A;font-size:13px;font-weight:600;">${iconeSidege('check-circulo',16)} Nenhuma falta registrada!</div>`;
       return;
     }
 

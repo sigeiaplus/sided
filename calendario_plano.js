@@ -92,10 +92,10 @@ async function calHandleFile(input) {
     await _storageUpload('documentos', path, file);
     const isPdf = file.type === 'application/pdf';
     _calExibirUrl(_storagePublicUrl('documentos', path), isPdf);
-    mostrarToast('✅ Calendário salvo!');
+    mostrarToast('Calendário salvo!');
   } catch(err) {
     console.error('[CAL] Erro upload:', err);
-    mostrarToast('❌ Erro ao salvar: ' + err.message);
+    mostrarToast('Erro ao salvar: ' + err.message);
   }
   input.value = '';
 }

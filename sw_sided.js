@@ -1,5 +1,5 @@
 // SIDED Service Worker — v1.0
-const CACHE_NAME = 'sided-v3';
+const CACHE_NAME = 'sided-v4';
 
 const PRECACHE = [
   './professor_dashboard.html',

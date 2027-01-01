@@ -110,7 +110,7 @@ function abrirTrocarEscola() {
   listaEl.innerHTML = lista.map(e => `
     <button onclick="selecionarEscolaAtiva('${e.id}')"
       style="width:100%;text-align:left;padding:12px 14px;border-radius:10px;border:1.5px solid ${e.id === escolaAtivaId ? '#3B4FE4' : '#E2E8F0'};background:${e.id === escolaAtivaId ? '#EEF2FF' : '#fff'};margin-bottom:8px;cursor:pointer;font-family:'Sora',sans-serif;">
-      <div style="font-weight:700;font-size:14px;color:#1B2550;">${e.nome}${e.id === escolaAtivaId ? ' ✓' : ''}</div>
+      <div style="font-weight:700;font-size:14px;color:#1B2550;">${e.nome}${e.id === escolaAtivaId ? ' '+iconeSidege('check',13) : ''}</div>
       ${e.codigo_escola ? `<div style="font-size:11px;color:#64748B;margin-top:2px;">Código: ${e.codigo_escola}</div>` : ''}
     </button>`).join('');
 

@@ -36,10 +36,19 @@ const api = async (path, opts = {}) => {
   if (dedupavel && _emVoo[chave]) return _emVoo[chave];
 
   const promessa = (async () => {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    let res;
+    try {
+      res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       ...restOpts,
+      signal: ctrl.signal,
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation', ...extraHeaders },
-    });
+      });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('O servidor demorou para responder. Verifique sua conexão e tente novamente.');
+      throw e;
+    } finally { clearTimeout(timer); }
     if (res.status === 204) return null;
     const data = await res.json();
     if (!res.ok) {

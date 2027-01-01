@@ -367,7 +367,7 @@ function renderFechamentoCategoria(categoria) {
           </button>
         </div>
       </div>`)).join('')
-    : '<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:13px;">Nenhuma turma com pendências 🎉</div>';
+    : '<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:13px;">Nenhuma turma com pendências</div>';
 
   } else if (categoria === 'aptas') {
     const itens = ftResultados.filter(r => r.status === 'apta');
@@ -438,7 +438,7 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
     // `divisao_id` só é gravado depois de confirmar que a coluna existe.
     const bodyFinal = await divisoesComDivisaoId('trimestres_fechados', body, divisaoFechada);
     await api('trimestres_fechados', { method: 'POST', body: JSON.stringify(bodyFinal) });
-    btn.textContent = '✓ Fechado!';
+    btn.textContent = 'Fechado!';
     btn.style.background = '#22C55E';
     if (typeof invalidarCacheBloqueio === 'function') invalidarCacheBloqueio(ftTriAtivo);
     else if (typeof _bloqueioCache !== 'undefined' && _bloqueioCache) {

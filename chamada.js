@@ -283,7 +283,7 @@ async function carregarChamadaDeAulaEspecifica(aulaId, aulasOrdenadas) {
 
   const jaSalva = (chamadaSalva || []).length > 0;
   chamadaCacheSet(aulaData.id, jaSalva);
-  document.getElementById('chamada-status-label').textContent = jaSalva ? '✓ Chamada já registrada anteriormente.' : 'Chamada ainda não foi salva.';
+  document.getElementById('chamada-status-label').textContent = jaSalva ? 'Chamada já registrada anteriormente.' : 'Chamada ainda não foi salva.';
 
   renderListaChamada(faltasPorAluno);
   renderizarFaltosos();
@@ -660,7 +660,7 @@ async function salvarChamada() {
     await Promise.all(tarefas);
 
     cacheSalvar(turmaAtiva.id, 'aulas', aulasTurma);
-    document.getElementById('chamada-status-label').textContent = '✓ Chamada já registrada anteriormente.';
+    document.getElementById('chamada-status-label').textContent = 'Chamada já registrada anteriormente.';
     SalvarDirty.rearmar('chamada', { novo: false }); // salva: só reabilita com alteração
     mostrarToastChamada(outrasMesmoDia.length);
   } catch (e) {

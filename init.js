@@ -11,9 +11,10 @@ async function iniciarAplicacao() {
 
   const gradeTurmas = document.getElementById('turmas-grid');
   if (gradeTurmas?.querySelector('[data-erro-inicializacao]')) {
-    gradeTurmas.innerHTML = '<div class="turma-empty">Carregando turmas...</div>';
+    gradeTurmas.innerHTML = '<div class="sidege-skeleton" aria-label="Carregando turmas"><span></span><span></span><span></span></div>';
   }
 
+  if (typeof showLoading === 'function') showLoading('Carregando...');
   try {
     if (typeof init === 'function') await init();
   } catch (error) {
@@ -30,6 +31,7 @@ async function iniciarAplicacao() {
       mostrarErro('Não foi possível carregar o SIDEGE. Verifique sua conexão e tente novamente.');
     }
   } finally {
+    if (typeof hideLoading === 'function') hideLoading();
     _inicioEmAndamento = false;
   }
 }

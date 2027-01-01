@@ -46,7 +46,7 @@ function _planejamentoRenderLista(files) {
     const displayName = safeName.replace(/^.*\/(.*)$/, '$1');
     return `<div style="display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:#F8FAFC;max-width:100%;min-width:0;box-sizing:border-box;">
       <button onclick="planejamentoExibirArquivo('${safeName}')" title="${displayName.replace(/"/g, '&quot;')}" style="padding:0;border:none;background:none;color:var(--text-muted);font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;text-align:left;">${displayName}</button>
-      <button onclick="planejamentoRemoverArquivo('${safeName}')" style="flex-shrink:0;padding:3px 6px;border:1px solid #FBBFBF;border-radius:5px;background:none;color:#DC2626;font-size:11px;font-weight:600;cursor:pointer;" onmouseover="this.style.background='#FEE2E2'" onmouseout="this.style.background='none'">✕</button>
+      <button onclick="planejamentoRemoverArquivo('${safeName}')" style="flex-shrink:0;padding:3px 6px;border:1px solid #FBBFBF;border-radius:5px;background:none;color:#DC2626;font-size:11px;font-weight:600;cursor:pointer;" onmouseover="this.style.background='#FEE2E2'" onmouseout="this.style.background='none'">${iconeSidege('x',14)}</button>
     </div>`;
   }).join('');
 }
@@ -129,11 +129,11 @@ async function planejamentoRemoverArquivo(fileName) {
   try {
     const path = _planejamentoStoragePath(fileName);
     await _storageDelete('documentos', path);
-    mostrarToast('✅ Arquivo removido!');
+    mostrarToast('Arquivo removido!');
     await _planejamentoCarregarArquivos();
   } catch(err) {
     console.error('[PLANEJAMENTO] Erro ao remover:', err);
-    mostrarToast('❌ Erro ao remover: ' + err.message);
+    mostrarToast('Erro ao remover: ' + err.message);
   }
 }
 
@@ -153,11 +153,11 @@ async function planejamentoHandleFile(input) {
       return _storageUpload('documentos', path, file);
     }));
 
-    mostrarToast(`✅ ${files.length} arquivo${files.length > 1 ? 's' : ''} salvo${files.length > 1 ? 's' : ''}!`);
+    mostrarToast(`${files.length} arquivo${files.length > 1 ? 's' : ''} salvo${files.length > 1 ? 's' : ''}!`);
     await _planejamentoCarregarArquivos();
   } catch(err) {
     console.error('[PLANEJAMENTO] Erro upload:', err);
-    mostrarToast('❌ Erro ao salvar: ' + err.message);
+    mostrarToast('Erro ao salvar: ' + err.message);
   }
   input.value = '';
 }
@@ -435,14 +435,14 @@ async function salvarHabilidadePlanejamento() {
       catch (e) { console.warn('[PLANEJAMENTO] Não foi possível buscar habilidades em outras turmas; salvando só nesta.', e); }
       if (irmas.length) { _abrirEscopoEdicaoHabilidade(_editandoHabilidadeId, payload, original, irmas); return; }
       await _patchHabilidadePlanejamento(_editandoHabilidadeId, payload);
-      mostrarToast('✅ Habilidade atualizada!');
+      mostrarToast('Habilidade atualizada!');
     } else {
       const tdId = turmaDisciplinaAtiva?.id;
       if (!tdId) { alEl.textContent = 'Nenhuma turma/disciplina ativa.'; alEl.style.display = 'block'; return; }
       const tdIds = [tdId, ...Array.from(_turmasExtraCriacaoSelecionadas)];
       const payload = tdIds.map(id => ({ turma_disciplina_id: id, codigo, descricao, divisao_id: divisaoId, temas }));
       await api('habilidades_planejamento', { method: 'POST', body: JSON.stringify(payload) });
-      mostrarToast(tdIds.length > 1 ? `✅ Habilidade cadastrada em ${tdIds.length} turmas!` : '✅ Habilidade cadastrada!');
+      mostrarToast(tdIds.length > 1 ? `Habilidade cadastrada em ${tdIds.length} turmas!` : 'Habilidade cadastrada!');
     }
     fecharModal('modal-habilidade-planejamento');
     await carregarHabilidadesPlanejamento();
@@ -459,11 +459,11 @@ async function removerHabilidadePlanejamento(id) {
   if (!confirm('Remover esta habilidade? Ela também será desvinculada de qualquer aula.')) return;
   try {
     await api(`habilidades_planejamento?id=eq.${id}`, { method: 'DELETE' });
-    mostrarToast('✅ Habilidade removida!');
+    mostrarToast('Habilidade removida!');
     await carregarHabilidadesPlanejamento();
   } catch (e) {
     console.error('[PLANEJAMENTO] Erro ao remover habilidade:', e);
-    mostrarToast('❌ Erro ao remover.');
+    mostrarToast('Erro ao remover.');
   }
 }
 
@@ -538,7 +538,7 @@ async function confirmarVincularHabilidade() {
       temas: h.temas,
     }));
     await api('habilidades_planejamento', { method: 'POST', body: JSON.stringify(payload) });
-    mostrarToast(`✅ Vinculada a ${payload.length} turma${payload.length > 1 ? 's' : ''}!`);
+    mostrarToast(`Vinculada a ${payload.length} turma${payload.length > 1 ? 's' : ''}!`);
     fecharModal('modal-vincular-habilidade');
   } catch (e) {
     console.error('[PLANEJAMENTO] Erro ao vincular habilidade:', e);
@@ -644,9 +644,9 @@ async function confirmarEscopoEdicaoHabilidade(aplicarNasSelecionadas) {
     }));
     const falhas = resultados.filter(r => r.status === 'rejected').length;
     if (falhas) {
-      mostrarToast(`⚠️ Atualizada nesta turma; ${falhas} de ${ids.length} outras turmas falharam.`);
+      mostrarToast(`Atualizada nesta turma; ${falhas} de ${ids.length} outras turmas falharam.`);
     } else {
-      mostrarToast(ids.length ? `✅ Habilidade atualizada em ${ids.length + 1} turmas!` : '✅ Habilidade atualizada!');
+      mostrarToast(ids.length ? `Habilidade atualizada em ${ids.length + 1} turmas!` : 'Habilidade atualizada!');
     }
     _edicaoHabPendente = null;
     fecharModal('modal-escopo-edicao-habilidade');
@@ -827,7 +827,7 @@ async function pgGerarPlanoAula() {
       : [];
     await gerarPlanoAulaMultiTurma(dados, turmasNomes);
     statusEl.style.cssText += 'background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;display:block;';
-    statusEl.textContent = `✅ PDF gerado${turmasNomes.length > 1 ? ` (${turmasNomes.length} turmas)` : ''}!`;
+    statusEl.textContent = `PDF gerado${turmasNomes.length > 1 ? ` (${turmasNomes.length} turmas)` : ''}!`;
   } catch (e) {
     console.error('[PLANOS] Erro ao gerar plano de aula:', e);
     statusEl.style.cssText += 'background:#FEF2F2;color:#B91C1C;border:1px solid #FCA5A5;display:block;';
@@ -873,7 +873,7 @@ async function pgGerarPlanoSemanal() {
       : [];
     await gerarPlanoSemanalMultiTurma(dados, turmasNomes);
     statusEl.style.cssText += 'background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;display:block;';
-    statusEl.textContent = `✅ PDF gerado${turmasNomes.length > 1 ? ` (${turmasNomes.length} turmas)` : ''}!`;
+    statusEl.textContent = `PDF gerado${turmasNomes.length > 1 ? ` (${turmasNomes.length} turmas)` : ''}!`;
   } catch (e) {
     console.error('[PLANOS] Erro ao gerar plano semanal:', e);
     statusEl.style.cssText += 'background:#FEF2F2;color:#B91C1C;border:1px solid #FCA5A5;display:block;';

@@ -3,7 +3,7 @@
 // Sem dado inventado; resultados externos só da fonte real filtrada.
 (function () {
   'use strict';
-  var VERSAO = 'v0.0';
+  var VERSAO = 'v0.1';
   window.SIDEGE_VERSAO = VERSAO;
   var paginaAtual = 'inicio';
   var moduloPendente = null;
@@ -57,7 +57,20 @@
     '.sidege-select-opcao:disabled{opacity:.45;cursor:not-allowed}',
     '.sidege-select-oculto{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0!important;pointer-events:none!important;border:none!important;padding:0!important;margin:0!important}',
     // Azul principal #0C326F no sistema todo (interface); estado semantico permanece.
-    '#cabecalho-principal,.mobile-header,.sidebar-logo{background:#0C326F!important}',
+    '#cabecalho-principal,.mobile-header{background:linear-gradient(100deg,#0C326F 0%,#123E82 55%,#1D5BB8 100%)!important}',
+    '.sidebar-logo{background:linear-gradient(100deg,#0C326F,#1D5BB8)!important}',
+    '.escola-bar{height:76px;box-sizing:border-box;padding:12px 32px!important}',
+    '.content{padding-top:76px!important}',
+    '#col-sidebar{top:76px!important;height:calc(100dvh - 76px)!important;min-height:0!important;border-radius:0!important;padding:16px 12px calc(12px + env(safe-area-inset-bottom))!important}',
+    '#layout-wrapper{min-height:calc(100dvh - 76px)!important}',
+    '.sidebar{top:0;bottom:0;height:100dvh;max-height:100dvh}',
+    '.sidebar-logo{padding-top:max(18px,env(safe-area-inset-top))!important}',
+    '.sidebar-nav{padding-bottom:max(12px,env(safe-area-inset-bottom))!important}',
+    '@media(max-width:768px){.content{padding-top:0!important}#layout-wrapper{min-height:unset!important}}',
+    '.sidege-skeleton{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}',
+    '.sidege-skeleton span{display:block;height:118px;border-radius:14px;border:1.5px solid #BFDBFE;background:linear-gradient(100deg,#EAF1FF 40%,#fff 50%,#EAF1FF 60%);background-size:200% 100%;animation:sidege-skeleton 1.2s ease-in-out infinite}',
+    '@keyframes sidege-skeleton{0%{background-position:120% 0}100%{background-position:-80% 0}}',
+    '@media(prefers-reduced-motion:reduce){.sidege-skeleton span{animation:none}}',
     '.sidebar,.sidebar-profile,.sidebar-nav{background:#EAF1FF!important}',
     '.logo-name{color:#fff!important}.logo-sub{color:rgba(255,255,255,.75)!important}',
     '.prof-avatar{background:#0C326F!important}',
@@ -179,17 +192,17 @@
       var visao = document.createElement('button');
       visao.className = 'stb';
       visao.dataset.pacote1Visao = '1';
-      visao.textContent = 'Visão Geral';
+      visao.innerHTML = iconeSidege('grafico', 14) + ' Visão Geral';
       visao.onclick = function () { if (par[1] && typeof fecharSidebar === 'function') fecharSidebar(); abrirPaginaPacote('relatorio-geral'); };
       var rel = document.createElement('button');
       rel.className = 'stb';
       rel.dataset.pacote1Relatorios = '1';
-      rel.textContent = 'Relatórios';
+      rel.innerHTML = iconeSidege('prancheta', 14) + ' Relatórios';
       rel.onclick = function () { if (par[1] && typeof fecharSidebar === 'function') fecharSidebar(); abrirRelatoriosPacote(); };
       var inicio = document.createElement('button');
       inicio.className = 'stb';
       inicio.dataset.pacote1Inicio = '1';
-      inicio.textContent = 'Início da turma';
+      inicio.innerHTML = iconeSidege('casa', 14) + ' Início da turma';
       inicio.onclick = function () { if (par[1] && typeof fecharSidebar === 'function') fecharSidebar(); abrirInicioTurma(); };
       menu.prepend(rel); menu.prepend(visao); menu.prepend(inicio);
     });
@@ -313,7 +326,7 @@
     var btn = document.createElement('button');
     btn.id = 'pacote1-trocar-turma';
     btn.type = 'button';
-    btn.textContent = '\u{1F504}';
+    btn.innerHTML = iconeSidege('atualizar', 18);
     btn.title = 'Trocar turma';
     btn.setAttribute('aria-label', 'Trocar turma');
     btn.onclick = abrirTrocaTurma;
@@ -787,11 +800,11 @@
     if (overlay) {
       overlay.style.background = 'rgba(234,241,255,.94)';
       var img = overlay.querySelector('img');
-      if (img) { img.src = '/sided_logo.png?v=logo-limpa-20270101'; img.alt = ''; img.style.objectFit = 'contain'; }
+      if (img) { if (!img.src.includes('logo-limpa-20270101')) img.src = '/sided_logo.png?v=logo-limpa-20270101'; img.alt = ''; img.style.objectFit = 'contain'; }
       overlay.querySelectorAll('.gl-bar span').forEach(function (el) { el.style.background = '#0C326F'; });
     }
     document.querySelectorAll('img[src*="sided_logo.png"]').forEach(function (img) {
-      img.src = '/sided_logo.png?v=logo-limpa-20270101';
+      if (!img.src.includes('logo-limpa-20270101')) img.src = '/sided_logo.png?v=logo-limpa-20270101';
       img.style.objectFit = 'contain';
     });
   }
@@ -1172,7 +1185,7 @@
     btn.className = 'sidege-select-btn';
     btn.setAttribute('aria-haspopup', 'listbox');
     btn.setAttribute('aria-expanded', 'false');
-    btn.innerHTML = '<span class="sidege-select-txt"></span><span class="sidege-select-seta" aria-hidden="true">&#9660;</span>';
+    btn.innerHTML = '<span class="sidege-select-txt"></span><span class="sidege-select-seta" aria-hidden="true">' + iconeSidege('seta', 14) + '</span>';
     wrap.appendChild(btn);
     btn.addEventListener('click', function () { if (!sel.disabled) abrirListaSeletor(sel, btn); });
     btn.addEventListener('keydown', function (e) {
@@ -1327,9 +1340,20 @@
     if (location.pathname === '/fechar-periodo') {
       setTimeout(function () { window.abrirTelaFecharPeriodo(); }, 0);
     }
-    new MutationObserver(function () {
-      padronizarCampos(); limparInterface(); adicionarBotoesSidebar(); adicionarVersao(); adicionarBotaoTroca(); garantirIdentidadeCarregamento(); garantirTipoAula();
-    }).observe(document.body, { childList: true, subtree: true });
+    var observador = new MutationObserver(function () {
+      if (observador._agendado) return;
+      observador._agendado = true;
+      setTimeout(function () {
+        observador._agendado = false;
+        observador.disconnect();
+        try {
+          padronizarCampos(); limparInterface(); adicionarBotoesSidebar(); adicionarVersao(); adicionarBotaoTroca(); garantirIdentidadeCarregamento(); garantirTipoAula();
+        } finally {
+          observador.observe(document.body, { childList: true, subtree: true });
+        }
+      }, 120);
+    });
+    observador.observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();

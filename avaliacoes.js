@@ -616,7 +616,7 @@ async function cnt_atualizarSoma() {
   if (ja && ja[0]) {
     const reg = ja[0];
     notaConfAtual.style.display = 'block';
-    notaConfAtual.textContent = `✓ Nota confirmada atual: ${Number(reg.nota_final).toFixed(2).replace('.',',')} pts — "${reg.justificativa}"`;
+    notaConfAtual.textContent = `Nota confirmada atual: ${Number(reg.nota_final).toFixed(2).replace('.',',')} pts — "${reg.justificativa}"`;
     btnRemover.style.display = 'inline-flex';
     document.getElementById('cnt-nota').value = reg.nota_final;
     document.getElementById('cnt-justificativa').value = reg.justificativa;
@@ -719,7 +719,7 @@ async function cnt_salvar() {
         payload.turma_disciplina_id, divisaoCnt.id);
     }
     const rotuloDiv = divisaoRotuloValor(tri);
-    mostrarToast(`✓ Nota ${nota} confirmada para ${aluno?.nome_completo?.split(' ')[0] || 'aluno(a)'} em ${rotuloDiv || 'divisão ' + tri}.`);
+    mostrarToast(`Nota ${nota} confirmada para ${aluno?.nome_completo?.split(' ')[0] || 'aluno(a)'} em ${rotuloDiv || 'divisão ' + tri}.`);
     fecharModal('modal-confirmar-nota-tri');
     _atualizarTelasAposNotaFinal();
   } catch (e) {
@@ -2136,7 +2136,7 @@ async function salvarNotasAluno(avancar = false) {
       }
     }
 
-    mostrarToast(`✓ Notas de ${aluno.nome_completo.split(' ')[0]} salvas!`);
+    mostrarToast(`Notas de ${aluno.nome_completo.split(' ')[0]} salvas!`);
 
     if (avancar && _mnaAlunoIdx < _mnaAlunoLista.length - 1) {
       _mnaAlunoIdx++;
