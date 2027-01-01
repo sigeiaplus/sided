@@ -589,7 +589,7 @@ function salvarJustificativaFalta() {
 // (falta continua presente=false, só não soma no contador).
 function _linhaChamadaAluno(aulaId, aluno) {
   const presente = chamadaTemp[aluno.id] !== false;
-  const just = !presente ? _justificativasTemp[aluno.id] : null;
+  const just = !presente ? _justificativasTemp[aluno.id] : null; // Pacote 1: sem criar/editar; preserva o já salvo
   const abonada = !presente && !!_abonadasTemp[aluno.id];
   return {
     aula_id: aulaId,

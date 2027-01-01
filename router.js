@@ -4,7 +4,7 @@
 // ============================================
 
 // Função para abrir turma via turma_disciplina
-async function abrirTurmaViaDisciplina(td) {
+async function abrirTurmaViaDisciplina(td, modulo) {
   if (typeof showLoading === 'function') showLoading('Carregando turma...');
   try {
     // Primeiro, garantir que a turma está carregada
@@ -24,12 +24,12 @@ async function abrirTurmaViaDisciplina(td) {
     _limparCachesVisuais();
 
     // Limpa e carrega os dados
-    await _carregarContextoTurmaViaDisciplina(td);
+    await _carregarContextoTurmaViaDisciplina(td, modulo);
 
     // Abre a página padrão (relatório geral)
     const nome = turmaAtiva?.nome || '';
-    atualizarCabecalho({ info: `Relatórios - ${td.disciplinas?.nome || '—'}`, titulo: nome, detalhe: 'Voltar às turmas', voltarFn: 'voltarDashboard', cor: '#16A34A' });
-    atualizarHeaderMobile('Relatório Geral', `${nome} - ${td.disciplinas?.nome || '—'}`, true, false);
+    atualizarCabecalho({ info: `Visão Geral - ${td.disciplinas?.nome || '—'}`, titulo: nome, detalhe: 'Voltar às turmas', voltarFn: 'voltarDashboard', cor: '#0C326F' });
+    atualizarHeaderMobile('Visão Geral', `${nome} - ${td.disciplinas?.nome || '—'}`, true, false);
     _setSidebarEstadoTurma(true);
 
     const selTri = parseInt(document.getElementById('sel-rel-tri')?.value || '1');
@@ -49,7 +49,7 @@ async function abrirTurmaViaDisciplina(td) {
 }
 
 // Nova função para carregar o contexto via turma_disciplina
-async function _carregarContextoTurmaViaDisciplina(td) {
+async function _carregarContextoTurmaViaDisciplina(td, modulo) {
   // Resetar TODO o estado global da turma anterior
   relatorioCache = [];
   alunosTurma = [];
@@ -78,7 +78,10 @@ async function _carregarContextoTurmaViaDisciplina(td) {
   if (typeof _ctxSalvarTurma === 'function') _ctxSalvarTurma(turmaAtiva);
   sessionStorage.setItem('td_ativa', JSON.stringify(td)); // <-- Salva a turma_disciplina ativa na sessão
   
-  await Promise.all([carregarAulas(), carregarAlunos(), carregarAvaliacoes()]);
+  const cargas = [carregarAlunos()];
+  if (!modulo || ['inicio','aulas','chamada','planejamento','relatorio-geral'].includes(modulo)) cargas.push(carregarAulas());
+  if (!modulo || ['inicio','avaliacoes','relatorio-geral'].includes(modulo)) cargas.push(carregarAvaliacoes());
+  await Promise.all(cargas);
 }
 
 const todasPaginas = [
@@ -114,9 +117,7 @@ function _gerarSlug(texto) {
 function _construirUrl(pagina, turmaObj, opts = {}) {
   if (!turmaObj || pagina === 'dashboard') return '/dashboard';
   
-  const id = turmaObj.id;
-  const slugNome = _gerarSlug(turmaObj.nome);
-  const identificador = slugNome ? `${slugNome}-${id}` : id;
+  const identificador = _gerarSlug(turmaObj.nome_simples || turmaObj.codigo || turmaObj.nome) || 'turma';
 
   if (pagina === 'relatorio-geral') {
     const tri = opts.tri || document.getElementById('sel-rel-tri')?.value || '1';
@@ -134,9 +135,13 @@ function _parsearUrl(pathname, search) {
   const segmentoCompleto = match[1]; 
   const segAba = match[2] || '';
 
-  // Captura o UUID de 36 caracteres no final do segmento
+  // Links antigos com UUID continuam aceitos; links novos usam só o nome/código.
   const uuidMatch = segmentoCompleto.match(/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
-  const turmaId = uuidMatch ? uuidMatch[1] : segmentoCompleto;
+  let turmaId = uuidMatch ? uuidMatch[1] : segmentoCompleto;
+  if (!uuidMatch && typeof todasTurmas !== 'undefined' && todasTurmas.length) {
+    const achada = todasTurmas.find(t => _gerarSlug(t.nome_simples || t.codigo || t.nome) === segmentoCompleto);
+    if (achada) turmaId = String(achada.id);
+  }
 
   const pagina = segAba ? (_segmentoParaAba[segAba] || 'relatorio-geral') : 'relatorio-geral';
   const params = new URLSearchParams(search || '');
@@ -199,7 +204,7 @@ function _paginaEstaVisivel(id) {
 
 // CORRIGIDO: não retorna mais cedo se todasTurmas estiver vazio —
 // busca as turmas on-demand para garantir que o F5 em rota de turma funcione.
-async function _carregarContextoTurma(id) {
+async function _carregarContextoTurma(id, modulo) {
   // Se todasTurmas ainda não foi carregado, buscar agora
   if (!todasTurmas || todasTurmas.length === 0) {
     if (typeof buscarTodasTurmasDoProfessor === 'function') {
@@ -241,7 +246,10 @@ async function _carregarContextoTurma(id) {
   
   esconderTudo();
   _limparCachesVisuais();
-  await Promise.all([carregarAulas(), carregarAlunos(), carregarAvaliacoes()]);
+  const cargas = [carregarAlunos()];
+  if (!modulo || ['inicio','aulas','chamada','planejamento','relatorio-geral'].includes(modulo)) cargas.push(carregarAulas());
+  if (!modulo || ['inicio','avaliacoes','relatorio-geral'].includes(modulo)) cargas.push(carregarAvaliacoes());
+  await Promise.all(cargas);
 }
 
 async function _executarAbrirTurma(id) {
@@ -251,8 +259,8 @@ async function _executarAbrirTurma(id) {
     if (!turmaAtiva) return;
 
     const nome = turmaAtiva?.nome || '';
-    atualizarCabecalho({ info: 'Relatórios', titulo: nome, detalhe: 'Voltar às turmas', voltarFn: 'voltarDashboard', cor: '#16A34A' });
-    atualizarHeaderMobile('Relatório Geral', nome, true, false);
+    atualizarCabecalho({ info: 'Visão Geral', titulo: nome, detalhe: 'Voltar às turmas', voltarFn: 'voltarDashboard', cor: '#0C326F' });
+    atualizarHeaderMobile('Visão Geral', nome, true, false);
     _setSidebarEstadoTurma(true);
 
     const selTri = parseInt(document.getElementById('sel-rel-tri')?.value || '1');
@@ -352,8 +360,8 @@ async function _executarAbrirPagina(pagina, opts = {}) {
         // O relatório geral é a tela inicial da turma: aqui "voltar" leva ao dashboard
         // (mesmo comportamento de abrirTurma). Antes apontava para voltarTurma, que só
         // reabria o próprio relatório e parecia não fazer nada.
-        atualizarCabecalho({ info: 'Relatórios', titulo: nome, detalhe: 'Voltar às turmas', voltarFn: 'voltarDashboard', cor: '#16A34A' });
-        atualizarHeaderMobile('Relatório Geral', nome, true, false);
+        atualizarCabecalho({ info: 'Visão Geral', titulo: nome, detalhe: 'Voltar às turmas', voltarFn: 'voltarDashboard', cor: '#0C326F' });
+        atualizarHeaderMobile('Visão Geral', nome, true, false);
         await garantirAlunosTurma();
         const triRel = parseInt((opts.tri ?? document.getElementById('sel-rel-tri')?.value) || '1');
         const selRelTri = document.getElementById('sel-rel-tri');

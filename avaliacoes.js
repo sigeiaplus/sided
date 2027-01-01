@@ -1236,31 +1236,8 @@ async function salvarAvaliacao() {
   const disciplina = isFundI ? document.getElementById('aval-disciplina').value : null;
   if (isFundI && !disciplina && tipo !== 'confirmar_nota') { alEl.textContent = 'Selecione a disciplina.'; alEl.style.display = 'block'; SalvarDirty.aplicar('avaliacao'); return; }
 
-  // Validação: em Fundamental I o teto por disciplina é o valor da divisão
-  // cadastrado no SIREDE (antes era um 30 fixo). Sem valor cadastrado, a
-  // validação fica desativada e o SIREDE continua sendo a referência.
-  if (isFundI && disciplina && !_isGrupoTipo(tipo)) {
-    const triAtual = parseInt(document.getElementById('aval-tri').value);
-    const limiteDivisao = divisaoValorDe(triAtual);
-    let totalPontosDisc = 0;
-
-    avaliacoesTurma.forEach(aval => {
-      // Contar apenas avaliações normais (não recuperação) da mesma divisão e disciplina
-      if (aval.tipo !== 'recuperacao' && !_isNotaFinal(aval) &&
-          parseInt(aval.trimestre) === triAtual &&
-          aval.disciplina === disciplina &&
-          aval.id !== editandoAvalId) { // se editando, não contar a avaliação atual
-        totalPontosDisc += Number(aval.pontos || 0);
-      }
-    });
-
-    if (limiteDivisao != null && totalPontosDisc + pontos > limiteDivisao) {
-      alEl.textContent = `Erro: a disciplina "${disciplina}" já tem ${totalPontosDisc} pts nesta divisão. O máximo configurado no SIREDE é ${limiteDivisao} pts.`;
-      alEl.style.display = 'block';
-      SalvarDirty.aplicar('avaliacao');
-      return;
-    }
-  }
+  // Pacote 1: criar passando dos pontos é permitido; o contador fica
+  // vermelho e o fechamento da divisão fica travado até abaixar/ajustar.
 
   // Divisão obrigatória e existente na configuração do SIREDE; nunca se
   // converte divisão desconhecida/EII em outra.

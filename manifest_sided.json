@@ -15,25 +15,25 @@
   ],
   "icons": [
     {
-      "src": "sided_logo.png?v=azul-verde-20261229",
+      "src": "sided_logo.png?v=logo-limpa-20270101",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "sided_logo.png?v=azul-verde-20261229",
+      "src": "sided_logo.png?v=logo-limpa-20270101",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "sided_logo.png?v=azul-verde-20261229",
+      "src": "sided_logo.png?v=logo-limpa-20270101",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "sided_logo.png?v=azul-verde-20261229",
+      "src": "sided_logo.png?v=logo-limpa-20270101",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -46,7 +46,7 @@
       "url": "./professor_dashboard.html",
       "icons": [
         {
-          "src": "sided_logo.png?v=azul-verde-20261229",
+          "src": "sided_logo.png?v=logo-limpa-20270101",
           "sizes": "192x192",
           "type": "image/png"
         }

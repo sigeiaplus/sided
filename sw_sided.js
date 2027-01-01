@@ -4,7 +4,7 @@ const CACHE_NAME = 'sided-v3';
 const PRECACHE = [
   './professor_dashboard.html',
   './manifest.json',
-  './sided_logo.png?v=azul-verde-20261229',
+  './sided_logo.png?v=logo-limpa-20270101',
 ];
 
 self.addEventListener('install', event => {
