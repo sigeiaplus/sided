@@ -3,6 +3,55 @@ let ftTriAtivo = 1;
 let ftDivisoesDisponiveis = []; // [{ordem, data_inicio, data_fim}], vem de parametro_divisoes
 let ftDivisaoEscolhida = null;
 
+
+// Turmas do fechamento: inclui o histórico do ano selecionado mesmo quando
+// o vínculo já terminou (ex.: ano ativo 2026 aberto em 2027, vínculo até
+// 31/12). A lista do dashboard só traz vínculo vigente, então ela vazia
+// não significa "sem turmas" nem "sem períodos".
+async function ftBuscarTurmaDisciplinas(profData) {
+  if (typeof todasTurmaDisciplinas !== 'undefined' && todasTurmaDisciplinas.length) {
+    return todasTurmaDisciplinas;
+  }
+  const escolaAtivaId = sessionStorage.getItem('escola_ativa_id') || '';
+  const periodo = (typeof anoLetivoSelecionado !== 'undefined') ? anoLetivoSelecionado : null;
+  const campos = 'id,disciplinas(id,nome),turmas!inner(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))';
+  const doRecorte = td => td && td.turmas &&
+    (!escolaAtivaId || String(td.turmas.escola_id) === String(escolaAtivaId)) &&
+    (typeof turmaDoAnoSelecionado !== 'function' || turmaDoAnoSelecionado(td.turmas, periodo));
+  let lista = [];
+  try {
+    lista = (await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=${campos}&limit=1000`) || []).filter(doRecorte);
+  } catch (e) { console.warn('[FT] leitura de turma_disciplinas falhou:', e.message); }
+  if (lista.length) return lista;
+  // Legado: professor_turmas aponta as turmas; reaproveita o
+  // turma_disciplina real da turma (mesmo critério do ano encerrado).
+  try {
+    const pt = await api(`professor_turmas?professor_id=eq.${profData.id}&select=turma_id,disciplina,turmas!inner(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
+    const turmasPt = pt.filter(r => doRecorte({ turmas: r.turmas }));
+    if (turmasPt.length) {
+      const ids = [...new Set(turmasPt.map(r => r.turma_id))];
+      const tds = await api(`turma_disciplinas?turma_id=in.(${ids.join(',')})&select=${campos}&limit=1000`) || [];
+      const escolhidas = new Map();
+      turmasPt.forEach(r => {
+        const daTurma = tds.filter(td => String(td.turmas?.id) === String(r.turma_id));
+        const certa = daTurma.find(td =>
+          typeof normalizarDisciplinaAno !== 'function' ||
+          normalizarDisciplinaAno(td.disciplinas?.nome) === normalizarDisciplinaAno(r.disciplina || profData.disciplina));
+        const td = certa || daTurma[0];
+        if (td) escolhidas.set(String(td.id), td);
+      });
+      lista = [...escolhidas.values()].filter(doRecorte);
+    }
+  } catch (e) { console.warn('[FT] leitura do histórico falhou:', e.message); }
+  return lista;
+}
+function ftRecorteTexto(profData) {
+  const ano = (typeof anoLetivoSelecionado !== 'undefined' && anoLetivoSelecionado?.ano_administrativo)
+    || sessionStorage.getItem('ano_letivo_ano') || '';
+  const escola = profData.escolas?.nome || '';
+  return [escola, ano ? `ano letivo ${ano}` : ''].filter(Boolean).join(', ');
+}
+
 // ── ETAPA 1: abrir modal e mostrar seleção de divisão ────────────────────────
 async function abrirFecharTrimestre() {
   try {
@@ -31,10 +80,11 @@ async function abrirFecharTrimestre() {
       return;
     }
 
-    document.getElementById('ft-escola-nome').textContent = `${profData.escolas?.codigo_escola || ''} — ${profData.escolas?.nome || '—'}`;
-    document.getElementById('ft-prof-nome').textContent = profData.nome || '—';
-    document.getElementById('ft-sidebar-nome').textContent = profData.nome || '—';
-    document.getElementById('ft-sidebar-escola').textContent = profData.escolas?.nome || '—';
+    document.getElementById('ft-escola-nome').textContent = profData.escolas?.nome || '—';
+    const _ftNome = document.getElementById('ft-sidebar-nome');
+    if (_ftNome) _ftNome.textContent = profData.nome || '—';
+    const _btnContinuar = document.getElementById('ft-btn-continuar');
+    if (_btnContinuar) { _btnContinuar.disabled = true; _btnContinuar.style.opacity = '0.5'; }
 
     await popularSeletorDivisoes(profData);
   } catch(e) {
@@ -52,11 +102,7 @@ async function popularSeletorDivisoes(profData) {
   lista.innerHTML = skeletonHtml(3);
 
   try {
-    const tdList = (typeof todasTurmaDisciplinas !== 'undefined' && todasTurmaDisciplinas.length)
-      ? todasTurmaDisciplinas
-      : (typeof anoLetivoSelecionado !== 'undefined' && anoLetivoSelecionado)
-        ? []
-        : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
+    const tdList = await ftBuscarTurmaDisciplinas(profData);
 
     // Divisões reais: carregadas pelo núcleo divisoes.js (parametro_divisoes +
     // divisoes), por contexto escola + periodo letivo. Nenhuma lista fixa de
@@ -67,6 +113,12 @@ async function popularSeletorDivisoes(profData) {
       return [`${t.escola_id}::${t.periodo_letivo_id}`, { escolaId: t.escola_id, periodoId: t.periodo_letivo_id }];
     }).filter(Boolean)).values()];
 
+    if (!contextos.length) {
+      const escolaId = sessionStorage.getItem('escola_ativa_id') || profData.escola_id || profData.escolas?.id;
+      const periodoId = (typeof anoLetivoSelecionado !== 'undefined' && anoLetivoSelecionado?.id)
+        || sessionStorage.getItem('ano_letivo_id');
+      if (escolaId && periodoId) contextos.push({ escolaId, periodoId });
+    }
     for (const ctx of contextos) {
       await divisoesCarregarContexto(ctx.escolaId, ctx.periodoId);
     }
@@ -85,15 +137,16 @@ async function popularSeletorDivisoes(profData) {
 
     // Sem configuração não se inventam trimestres: informa o que falta no SIREDE.
     if (!ftDivisoesDisponiveis.length) {
-      lista.innerHTML = `<div style="color:#E24B4A;text-align:center;padding:20px;font-size:13px;">
-        Nenhuma divisão configurada para as turmas deste professor. Cadastre as divisões do período letivo no SIREDE.
+      const recorte = ftRecorteTexto(profData);
+      lista.innerHTML = `<div role="status" style="color:var(--text);background:var(--purple-light);border:1.5px solid var(--border);border-radius:12px;text-align:center;padding:20px;font-size:13px;line-height:1.5;">
+        Nenhum período encontrado para este recorte${recorte ? ` (${recorte})` : ''}. Confira o ano letivo selecionado e tente de novo.
       </div>`;
       selHeader.innerHTML = '';
       return;
     }
 
     lista.innerHTML = ftDivisoesDisponiveis.map(d => {
-      const label = divisaoRotulo(d);
+      const label = divisaoRotulo(d, { prefixo: 'Período' });
       const periodo = divisaoVigenciaTexto(d);
       return `
         <div class="ft-divisao-opcao" data-ordem="${d.ordem}" onclick="selecionarDivisaoFechamento(${d.ordem}, this)"
@@ -105,12 +158,12 @@ async function popularSeletorDivisoes(profData) {
 
     // Popula também o seletor do cabeçalho (usado depois de já estar dentro do fechamento)
     selHeader.innerHTML = ftDivisoesDisponiveis.map(d =>
-      `<option value="${d.ordem}">${divisaoRotulo(d)}</option>`
+      `<option value="${d.ordem}">${divisaoRotulo(d, { prefixo: 'Período' })}</option>`
     ).join('');
 
   } catch (e) {
-    console.error('[FT] Erro ao popular divisões:', e);
-    lista.innerHTML = `<div style="color:#E24B4A;text-align:center;padding:20px;">Erro ao carregar divisões: ${e.message}</div>`;
+    console.error('[FT] Erro ao popular períodos:', e);
+    lista.innerHTML = `<div style="color:#E24B4A;text-align:center;padding:20px;">Erro ao carregar os períodos: ${e.message}</div>`;
   }
 }
 
@@ -152,11 +205,7 @@ async function filtrarFechamentoTri(tri) {
 async function carregarDadosFechamento(profData, tri) {
   try {
   // Usar todasTurmaDisciplinas já carregado no dashboard
-  const tdList = (typeof todasTurmaDisciplinas !== 'undefined' && todasTurmaDisciplinas.length)
-    ? todasTurmaDisciplinas
-    : (typeof anoLetivoSelecionado !== 'undefined' && anoLetivoSelecionado)
-      ? []
-      : await api(`turma_disciplinas?professor_id=eq.${profData.id}&select=id,disciplinas(id,nome),turmas(id,nome,ano,turno,nivel,codigo,escola_id,periodo_letivo_id,escolas(nome,codigo_escola))`) || [];
+  const tdList = await ftBuscarTurmaDisciplinas(profData);
 
   if (!tdList.length) {
     document.getElementById('ft-loading').innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">Nenhuma turma associada.</div>';
@@ -348,7 +397,7 @@ function renderFechamentoCategoria(categoria) {
     label.innerHTML = `<strong>Turmas com pendências</strong>`;
     if (itens.length) {
       aviso.style.display = 'flex';
-      document.getElementById('ft-aviso-txt').textContent = 'Para o fechamento de trimestre é necessário resolver as pendências de cada turma antes de prosseguir.';
+      document.getElementById('ft-aviso-txt').textContent = 'Para o fechamento do período é necessário resolver as pendências de cada turma antes de prosseguir.';
     }
     lista.innerHTML = itens.length ? itens.map(r => cardBase(r, `
       <div style="margin-top:12px;">
@@ -385,7 +434,7 @@ function renderFechamentoCategoria(categoria) {
         <button onclick="confirmarFecharTrimestre('${r.td.id}', '${r.disciplina||''}', this)"
           style="padding:9px 20px;border-radius:10px;border:none;background:#22C55E;color:#fff;font-family:'Sora',sans-serif;font-size:13px;font-weight:700;cursor:pointer;"
           onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">
-          Fechar divisão
+          Fechar período
         </button>
       </div>`)).join('')
     : '<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:13px;">Nenhuma turma apta no momento</div>';
@@ -425,7 +474,7 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
     const divisaoFechada = divisaoDaTurmaPorOrdem(tdObjDiv?.turma, ftTriAtivo) || tdObjDiv?.p?.divisao || null;
     if (divisaoFechada && divisaoFormulaNaoSuportada(divisaoFechada)) {
       btn.disabled = false;
-      btn.textContent = 'Fechar divisão';
+      btn.textContent = 'Fechar período';
       mostrarErro(divisaoFormulaMensagem(divisaoFechada) + ' O fechamento foi bloqueado até a regra ser definida.');
       return;
     }
@@ -448,14 +497,14 @@ async function confirmarFecharTrimestre(tdId, disciplina, btn) {
     await carregarDadosFechamento(profData, ftTriAtivo);
   } catch(e) {
     btn.disabled = false;
-    btn.textContent = 'Fechar divisão';
+    btn.textContent = 'Fechar período';
     mostrarErro('Erro ao fechar. Tente novamente.');
     throw e;
   }
   };
   if (typeof window !== 'undefined' && window.confirmarSalvarPacote) {
     return window.confirmarSalvarPacote(
-      `fechar a divisão${discMsg}. Após fechar, nenhum dado poderá ser editado. Somente o Administrador poderá reabrir`,
+      `fechar o período${discMsg}. Após fechar, nenhum dado poderá ser editado. Somente o Administrador poderá reabrir`,
       executar);
   }
   if (!confirm(`Tem certeza? Após fechar${discMsg}, nenhum dado poderá ser editado. Somente o Administrador poderá reabrir.`)) return;

@@ -3,7 +3,7 @@
 // Sem dado inventado; resultados externos só da fonte real filtrada.
 (function () {
   'use strict';
-  var VERSAO = 'v0.1';
+  var VERSAO = 'v0.2';
   window.SIDEGE_VERSAO = VERSAO;
   var paginaAtual = 'inicio';
   var moduloPendente = null;
@@ -71,7 +71,8 @@
     '.sidege-skeleton span{display:block;height:118px;border-radius:14px;border:1.5px solid #BFDBFE;background:linear-gradient(100deg,#EAF1FF 40%,#fff 50%,#EAF1FF 60%);background-size:200% 100%;animation:sidege-skeleton 1.2s ease-in-out infinite}',
     '@keyframes sidege-skeleton{0%{background-position:120% 0}100%{background-position:-80% 0}}',
     '@media(prefers-reduced-motion:reduce){.sidege-skeleton span{animation:none}}',
-    '.sidebar,.sidebar-profile,.sidebar-nav{background:#EAF1FF!important}',
+    '.sidebar{background:linear-gradient(180deg,#0C326F 0%,#123E82 55%,#1D5BB8 100%)!important}',
+    '.sidebar-profile,.sidebar-nav,.sidebar-logo{background:transparent!important}',
     '.logo-name{color:#fff!important}.logo-sub{color:rgba(255,255,255,.75)!important}',
     '.prof-avatar{background:#0C326F!important}',
     '.btn-new,.btn-save,.btn-fechar-tri,.btn-planos,.tab-btn.active,.chip.active,.chip.orange.active,.btn-secondary.active{background:#0C326F!important;color:#fff!important;border-color:#0C326F!important}',
@@ -104,7 +105,43 @@
     '.pacote1-modal{position:fixed;inset:0;background:rgba(12,50,111,.45);z-index:100000;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}',
     '.pacote1-modal.open{display:flex}',
     '.pacote1-modal-box{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:20px;box-sizing:border-box}',
-    '@media(max-width:640px){.pacote1-grid{grid-template-columns:1fr}.pacote1-modal-box{padding:16px}.sidege-select-btn{min-height:44px}}'
+    '@media(max-width:640px){.pacote1-grid{grid-template-columns:1fr}.pacote1-modal-box{padding:16px}.sidege-select-btn{min-height:44px}}',
+    '.sidebar .logo-name{color:#fff!important}.sidebar .logo-sub{color:rgba(255,255,255,.82)!important}',
+    '.sidebar .prof-label{color:rgba(255,255,255,.85)!important}',
+    '.sidebar .prof-nome{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.35)!important;color:#fff!important}',
+    '.sidebar .prof-escola{color:rgba(255,255,255,.82)!important}',
+    '.sidebar .btn-sair{color:#fff!important;min-height:44px}.sidebar .btn-sair svg{stroke:#fff!important}',
+    '#sidebar [data-pacote1-versao]{color:rgba(255,255,255,.85)!important;padding-bottom:max(10px,env(safe-area-inset-bottom))!important}',
+    '#sidebar .stb{background:rgba(255,255,255,.13)!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important}',
+    '#sidebar .stb:hover{background:rgba(255,255,255,.24)!important;color:#fff!important;border-color:rgba(255,255,255,.4)!important}',
+    '#sidebar .stb-icon{background:rgba(255,255,255,.2)!important;color:#fff!important}',
+    '#sidebar .stb svg{stroke:#fff!important}',
+    '.btn-fechar-tri{flex-direction:row!important;padding:11px 12px!important;min-height:44px;background:#fff!important;color:#0C326F!important;border-radius:10px!important}',
+    '.btn-fechar-tri svg{width:18px!important;height:18px!important;stroke:#0C326F!important;flex-shrink:0}',
+    '#col-sidebar .btn-fechar-tri{background:#0C326F!important;color:#fff!important}#col-sidebar .btn-fechar-tri svg{stroke:#fff!important}',
+    '.sidege-btn-tema{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:13px;cursor:pointer}',
+    '#col-sidebar .sidege-btn-tema{border-color:#BFDBFE;background:#fff;color:#0C326F;margin-top:10px}',
+    'html[data-tema="escuro"]{--purple:#7FB0F5;--purple-dark:#0C326F;--purple-light:#16305C;--blue:#7FB0F5;--accent:#7FB0F5;--border:#2A4A7F;--text:#EAF1FF;--text-muted:#A9BEDD;--bg:#071A38;--white:#0F2447}',
+    'html[data-tema="escuro"] body{background:#071A38!important;color:#EAF1FF!important}',
+    'html[data-tema="escuro"] input:not([type=checkbox]):not([type=radio]):not([type=file]),html[data-tema="escuro"] select,html[data-tema="escuro"] textarea{background:#0F2447!important;color:#EAF1FF!important;border-color:#2A4A7F!important}',
+    'html[data-tema="escuro"] input:focus,html[data-tema="escuro"] select:focus,html[data-tema="escuro"] textarea:focus{border-color:#7FB0F5!important}',
+    'html[data-tema="escuro"] .search-chip{background:#0F2447!important;border-color:#2A4A7F!important}html[data-tema="escuro"] .search-chip input{background:transparent!important;color:#EAF1FF!important}',
+    'html[data-tema="escuro"] .sidege-select-btn{background:#0F2447;color:#EAF1FF;border-color:#2A4A7F}html[data-tema="escuro"] .sidege-select-seta{color:#7FB0F5}',
+    'html[data-tema="escuro"] .sidege-select-lista{background:#0F2447;border-color:#7FB0F5}html[data-tema="escuro"] .sidege-select-opcao{color:#EAF1FF}html[data-tema="escuro"] .sidege-select-opcao:hover,html[data-tema="escuro"] .sidege-select-opcao.ativa{background:#16305C}html[data-tema="escuro"] .sidege-select-opcao[aria-selected="true"]{background:#1D5BB8;color:#fff}',
+    'html[data-tema="escuro"] input[type=checkbox],html[data-tema="escuro"] input[type=radio]{background:#0F2447;border-color:#7FB0F5!important}html[data-tema="escuro"] input[type=checkbox]:checked{background-color:#1D5BB8!important}html[data-tema="escuro"] input[type=radio]:checked{background:radial-gradient(circle,#7FB0F5 0 5px,#0F2447 6px)!important}',
+    'html[data-tema="escuro"] .turma-card,html[data-tema="escuro"] .aval-card,html[data-tema="escuro"] .atalho-card,html[data-tema="escuro"] .filtros-card,html[data-tema="escuro"] .modal,html[data-tema="escuro"] .aula-card,html[data-tema="escuro"] .aluno-row,html[data-tema="escuro"] .pacote1-card,html[data-tema="escuro"] .pacote1-modal-box{background:#0F2447!important;border-color:#2A4A7F!important;color:#EAF1FF!important}',
+    'html[data-tema="escuro"] .pacote1-btn{background:#16305C;color:#EAF1FF;border-color:#2A4A7F}html[data-tema="escuro"] .pacote1-btn:hover{background:#1D3A6B}',
+    'html[data-tema="escuro"] #col-sidebar{background:#0B1F3F!important;color:#EAF1FF!important}',
+    'html[data-tema="escuro"] #col-sidebar .sidege-btn-tema{background:#0F2447;color:#EAF1FF;border-color:#2A4A7F}',
+    'html[data-tema="escuro"] .stb{color:#EAF1FF!important}html[data-tema="escuro"] .stb-icon,html[data-tema="escuro"] .icone-circulo{background:#16305C!important;color:#A9C8F8!important}',
+    'html[data-tema="escuro"] #sidebar .stb{color:#fff!important}html[data-tema="escuro"] #sidebar .stb-icon{background:rgba(255,255,255,.2)!important;color:#fff!important}',
+    'html[data-tema="escuro"] .btn-sair{color:#A9C8F8!important}html[data-tema="escuro"] #sidebar .btn-sair{color:#fff!important}',
+    'html[data-tema="escuro"] [data-pacote1-versao]{color:#A9BEDD!important}html[data-tema="escuro"] #sidebar [data-pacote1-versao]{color:rgba(255,255,255,.85)!important}',
+    'html[data-tema="escuro"] .relatorio-table th{background:#0B1F3F!important;color:#A9BEDD!important}html[data-tema="escuro"] .relatorio-table td{border-top-color:#2A4A7F!important}',
+    'html[data-tema="escuro"] .sidege-skeleton span{border-color:#2A4A7F;background:linear-gradient(100deg,#0F2447 40%,#16305C 50%,#0F2447 60%);background-size:200% 100%}',
+    'html[data-tema="escuro"] .ft-divisao-opcao{background:#0F2447!important}',
+    'html[data-tema="escuro"] #modal-fechar-tri{background:transparent!important}',
+    'html[data-tema="escuro"] .chip,html[data-tema="escuro"] .btn-secondary{background:#0F2447;color:#EAF1FF;border-color:#2A4A7F}'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -189,6 +226,7 @@
     [['sidebar-turma-menu', false], ['mob-turma-menu', true]].forEach(function (par) {
       var menu = document.getElementById(par[0]);
       if (!menu || menu.querySelector('[data-pacote1-relatorios]')) return;
+      var jaTemVisao = [...menu.querySelectorAll('button')].some(function (b) { return (b.textContent || '').trim() === 'Visão Geral'; });
       var visao = document.createElement('button');
       visao.className = 'stb';
       visao.dataset.pacote1Visao = '1';
@@ -204,7 +242,7 @@
       inicio.dataset.pacote1Inicio = '1';
       inicio.innerHTML = iconeSidege('casa', 14) + ' Início da turma';
       inicio.onclick = function () { if (par[1] && typeof fecharSidebar === 'function') fecharSidebar(); abrirInicioTurma(); };
-      menu.prepend(rel); menu.prepend(visao); menu.prepend(inicio);
+      menu.prepend(rel); if (!jaTemVisao) menu.prepend(visao); menu.prepend(inicio);
     });
   }
   function abrirRelatoriosPacote() {
@@ -218,6 +256,38 @@
       '<button class="pacote1-btn" onclick="fecharModalPacote(\'pacote1-relatorios\')">Fechar</button></div>');
   }
   window.abrirRelatoriosPacote = abrirRelatoriosPacote;
+
+
+  // Modo escuro: alternancia visivel nas laterais, mesmo fluxo do perfil
+  // (setTema/ded_tema em perfil.js). Um botao por lateral, sem duplicar.
+  function atualizarBotaoTemaSidege() {
+    var escuro = document.documentElement.dataset.tema === 'escuro' ||
+      localStorage.getItem('ded_tema') === 'escuro';
+    document.querySelectorAll('[data-sidege-btn-tema]').forEach(function (btn) {
+      btn.innerHTML = iconeSidege(escuro ? 'sol' : 'lua', 16) + ' ' + (escuro ? 'Modo claro' : 'Modo escuro');
+      btn.setAttribute('aria-pressed', escuro ? 'true' : 'false');
+    });
+  }
+  window.atualizarBotaoTemaSidege = atualizarBotaoTemaSidege;
+  function adicionarBotaoTema() {
+    [['sidebar-nav', '.sidebar-nav'], ['col-sidebar', '#col-sidebar']].forEach(function (par) {
+      var host = document.querySelector(par[1]);
+      if (!host || host.querySelector('[data-sidege-btn-tema]')) return;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sidege-btn-tema';
+      btn.dataset.sidegeBtnTema = '1';
+      btn.onclick = function () {
+        var escuro = document.documentElement.dataset.tema === 'escuro';
+        if (typeof setTema === 'function') setTema(escuro ? 'claro' : 'escuro');
+        atualizarBotaoTemaSidege();
+      };
+      var sair = host.querySelector('.btn-sair');
+      if (sair && sair.parentElement === host) host.insertBefore(btn, sair);
+      else host.appendChild(btn);
+    });
+    atualizarBotaoTemaSidege();
+  }
 
   // 7: versão no rodapé lateral e card de atualização.
   function adicionarVersao() {
@@ -800,11 +870,11 @@
     if (overlay) {
       overlay.style.background = 'rgba(234,241,255,.94)';
       var img = overlay.querySelector('img');
-      if (img) { if (!img.src.includes('logo-limpa-20270101')) img.src = '/sided_logo.png?v=logo-limpa-20270101'; img.alt = ''; img.style.objectFit = 'contain'; }
+      if (img) { if (!img.src.includes('logo-limpa-v02-20270101')) img.src = '/sided_logo.png?v=logo-limpa-v02-20270101'; img.alt = ''; img.style.objectFit = 'contain'; }
       overlay.querySelectorAll('.gl-bar span').forEach(function (el) { el.style.background = '#0C326F'; });
     }
     document.querySelectorAll('img[src*="sided_logo.png"]').forEach(function (img) {
-      if (!img.src.includes('logo-limpa-20270101')) img.src = '/sided_logo.png?v=logo-limpa-20270101';
+      if (!img.src.includes('logo-limpa-v02-20270101')) img.src = '/sided_logo.png?v=logo-limpa-v02-20270101';
       img.style.objectFit = 'contain';
     });
   }
@@ -1329,6 +1399,7 @@
     padronizarCampos();
     limparInterface();
     adicionarBotoesSidebar();
+    adicionarBotaoTema();
     adicionarVersao();
     adicionarBotaoTroca();
     garantirContadorCriadas();
@@ -1347,7 +1418,7 @@
         observador._agendado = false;
         observador.disconnect();
         try {
-          padronizarCampos(); limparInterface(); adicionarBotoesSidebar(); adicionarVersao(); adicionarBotaoTroca(); garantirIdentidadeCarregamento(); garantirTipoAula();
+          padronizarCampos(); limparInterface(); adicionarBotoesSidebar(); adicionarBotaoTema(); adicionarVersao(); adicionarBotaoTroca(); garantirIdentidadeCarregamento(); garantirTipoAula();
         } finally {
           observador.observe(document.body, { childList: true, subtree: true });
         }

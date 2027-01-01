@@ -1201,8 +1201,8 @@ async function trimestresEstaFechado(tri) {
 async function verificarBloqueio(tri) {
   const bloqueado = await trimestresEstaFechado(tri);
   if (bloqueado) {
-    const rotulo = (typeof divisaoRotuloValor === 'function' ? divisaoRotuloValor(tri) : '') || 'esta divisão';
-    const msg = `A divisão "${rotulo}" está fechada. Somente visualização — contate o Administrador para reabrir.`;
+    const rotulo = (typeof divisaoRotuloValor === 'function' ? divisaoRotuloValor(tri) : '') || 'este período';
+    const msg = `O período "${rotulo}" está fechado. Somente visualização — contate o Administrador para reabrir.`;
     if (typeof mostrarErro === 'function') mostrarErro(msg);
     else mostrarToast(msg);
     return true;
@@ -1221,6 +1221,8 @@ function atualizarCabecalho({ info, titulo, detalhe, voltarFn, cor }) {
   document.getElementById('escola-bar-codigo').textContent = info || '';
   document.getElementById('escola-bar-nome').textContent = titulo || '';
   const bemVindo = document.getElementById('bem-vindo-txt');
+  const btnHome = document.getElementById('btn-home-cabecalho');
+  if (btnHome) btnHome.style.display = voltarFn ? 'none' : '';
   if (voltarFn) {
     bemVindo.innerHTML = `<button onclick="${voltarFn}()" style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.8);padding:6px 14px;border-radius:8px;font-family:'Sora',sans-serif;font-size:12px;font-weight:600;cursor:pointer;">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>

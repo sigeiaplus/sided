@@ -188,6 +188,30 @@ window.fecharPerfil = function() {
   if(modal) modal.style.display = 'none';
 };
 
+
+// Modo escuro pelo fluxo ja existente no perfil (Aparencia > Claro/Escuro,
+// preferencia salva em ded_tema). Aplica no documento inteiro; o CSS dos
+// dois modos fica no pacote1.js (html[data-tema="escuro"]).
+window.aplicarTema = function(tema) {
+  const escuro = tema === 'escuro';
+  document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+  if (document.body) document.body.classList.toggle('tema-escuro', escuro);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', escuro ? '#071A38' : '#0C326F');
+  if (typeof window.atualizarBotaoTemaSidege === 'function') window.atualizarBotaoTemaSidege();
+};
+window.atualizarBotoesTema = function(tema) {
+  [['tema-claro-btn','claro'],['tema-escuro-btn','escuro']].forEach(([id,valor]) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    const ativo = tema === valor;
+    btn.style.borderColor = ativo ? '#1D5BB8' : 'var(--border)';
+    btn.style.boxShadow = ativo ? '0 0 0 3px rgba(29,91,184,0.25)' : 'none';
+    btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+  });
+  if (typeof window.atualizarBotaoTemaSidege === 'function') window.atualizarBotaoTemaSidege();
+};
+
 window.setTema = function(tema) {
   localStorage.setItem('ded_tema', tema);
   if(typeof aplicarTema === 'function') aplicarTema(tema);

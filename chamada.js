@@ -319,7 +319,7 @@ function renderListaChamada(faltasPorAluno) {
     return `
     <div class="chamada-aluno-row ${presente ? '' : 'faltou'}" id="row-${a.id}" style="display:grid;grid-template-columns:1fr 90px 76px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border);background:${corFundo};">
       <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:40px;height:40px;border-radius:50%;background:#5A3480;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0C326F,#1D5BB8);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
             <circle cx="12" cy="7" r="4"/>
